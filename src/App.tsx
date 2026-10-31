@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Loader2 } from 'lucide-react';
 
 import { completeMobileLogin, setToken } from './api/musicApi';
+import { AdGate } from './components/Ads/AdGate';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import { Onboarding } from './components/Onboarding/Onboarding';
 import { Header } from './components/Header/Header';
@@ -18,6 +19,7 @@ import { LibraryView, PlaylistDetail } from './views/Library';
 import { Profile } from './views/Profile';
 import { SearchView } from './views/Search';
 import { ChartsView } from './views/Charts';
+import { Subscription } from './views/Subscription';
 import { AlbumDetail } from './views/AlbumDetail';
 import { ArtistDetail } from './views/ArtistDetail';
 import { TrackShareView } from './views/TrackShare';
@@ -25,6 +27,7 @@ import { useAuthStore } from './store/authStore';
 import { useFollows } from './store/followsStore';
 import { useLibraryStore } from './store/libraryStore';
 import { usePlayer } from './store/playerStore';
+import { useSubscriptionStore } from './store/subscriptionStore';
 import { applyTheme, getAccent, theme } from './theme/theme';
 import type { ViewName } from './types/music';
 
@@ -83,6 +86,8 @@ export default function App() {
   const loadFavorites = useLibraryStore((s) => s.loadFavorites);
   const loadFollows = useFollows((s) => s.load);
   const resetFollows = useFollows((s) => s.reset);
+  const loadSubscriptions = useSubscriptionStore((s) => s.load);
+  const resetSubscriptions = useSubscriptionStore((s) => s.reset);
 
   // Applique le thème (accent persistant) au montage.
   useEffect(() => {
@@ -167,6 +172,12 @@ export default function App() {
       resetFollows();
     }
   }, [user, loadFavorites, loadFollows, resetFollows]);
+
+  // Statut Premium : conditionne les pubs, le hors ligne et la qualité haute.
+  useEffect(() => {
+    if (user) void loadSubscriptions();
+    else resetSubscriptions();
+  }, [user, loadSubscriptions, resetSubscriptions]);
 
   // Après une connexion, la prochaine déconnexion repart de l'écran de connexion.
   useEffect(() => {
@@ -311,6 +322,7 @@ export default function App() {
                 {view === 'library' && <LibraryView onSelect={openPlaylist} />}
                 {view === 'artist' && <ArtistStudio />}
                 {view === 'admin' && <Admin />}
+                {view === 'subscription' && <Subscription />}
                 {view === 'profile' && (
                   <Profile onSelectPlaylist={openPlaylist} onNavigate={navigate} />
                 )}
@@ -327,6 +339,7 @@ export default function App() {
         </main>
         {queueOpen && <QueuePanel />}
       </div>
+      <AdGate onSubscribe={() => navigate('subscription')} />
     </div>
   );
 }

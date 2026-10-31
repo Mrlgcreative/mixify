@@ -9,10 +9,9 @@ interface LogoProps {
 }
 
 /**
- * Logo abstrait et interchangeable.
- * Le symbole est un SVG inline dont les couleurs utilisent les variables CSS
- * du thème : remplacer `theme.colors.primary` suffit à re-teinter la marque.
- * Pour injecter un vrai logo, remplacer le <svg> par une <img src={...} />.
+ * Symbole Mixify : trois barres d'égaliseur centrées sur un même axe.
+ * Les barres suivent `--primary` : changer la couleur d'accent re-teinte
+ * la marque, sans rebuild. Même géométrie que l'icône et le mobile.
  */
 export function Logo({ size = 30, withWordmark = true, wordmark }: LogoProps) {
   return (
@@ -20,22 +19,16 @@ export function Logo({ size = 30, withWordmark = true, wordmark }: LogoProps) {
       <svg
         width={size}
         height={size}
-        viewBox="0 0 32 32"
+        viewBox="0 0 256 256"
         role="img"
         aria-label="Mixify"
         className="shrink-0"
       >
-        <defs>
-          <linearGradient id="mixify-logo-gradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgb(var(--primary))" />
-            <stop offset="60%" stopColor="rgb(var(--primary) / 0.65)" />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.9" />
-          </linearGradient>
-        </defs>
-        {/* Trois barres d'égaliseur : le clignotement animé est fait en CSS. */}
-        <rect x="3" y="12" width="6" height="14" rx="3" fill="url(#mixify-logo-gradient)" opacity="0.65" />
-        <rect x="13" y="4" width="6" height="22" rx="3" fill="url(#mixify-logo-gradient)" />
-        <rect x="23" y="9" width="6" height="17" rx="3" fill="url(#mixify-logo-gradient)" opacity="0.8" />
+        <g fill="rgb(var(--primary))">
+          <rect x="24" y="72" width="48" height="112" rx="24" />
+          <rect x="104" y="40" width="48" height="176" rx="24" />
+          <rect x="184" y="60" width="48" height="136" rx="24" />
+        </g>
       </svg>
       {withWordmark && (
         <span className="text-lg font-bold tracking-tight text-white">{wordmark ?? theme.logo.wordmark}</span>

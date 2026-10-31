@@ -1,15 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#8EE1A3" />
-      <stop offset="60%" stop-color="#34C759" />
-      <stop offset="100%" stop-color="#2AA248" />
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="7" fill="#0A0A0B" />
-  <g fill="url(#g)">
-    <rect x="4.9" y="10.2" width="5.2" height="11.6" rx="2.6" opacity="0.7" />
-    <rect x="13.4" y="6.9" width="5.2" height="18.2" rx="2.6" />
-    <rect x="21.9" y="9" width="5.2" height="14" rx="2.6" opacity="0.85" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="title">
+  <title id="title">Mixify favicon</title>
+  <rect width="32" height="32" rx="7" fill="#F3C24B"/>
+  <g transform="translate(3.5 3.5) scale(0.09765625)">
+  <g fill="#0A0A0B">
+    <rect x="24" y="72" width="48" height="112" rx="24"/>
+    <rect x="104" y="40" width="48" height="176" rx="24"/>
+    <rect x="184" y="60" width="48" height="136" rx="24"/>
+  </g>
   </g>
 </svg>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { clearDownloads, downloadsSupported, listDownloads, onDownloadsChange } from '../../audio/offline';
+import { useSubscriptionStore } from '../../store/subscriptionStore';
 import {
   audioQualities,
   getAudioQuality,
@@ -14,8 +15,18 @@ export function DataSaverSettings() {
   const [quality, setQualityState] = useState(getAudioQuality());
   const [wifiOnly, setWifiOnlyState] = useState(getWifiOnlyDownloads());
   const [downloads, setDownloads] = useState(() => listDownloads());
+  const premium = useSubscriptionStore((s) => s.entitlement.active);
+  const entitlementLoaded = useSubscriptionStore((s) => s.loaded);
 
   useEffect(() => onDownloadsChange(() => setDownloads(listDownloads())), []);
+
+  // Le pass expiré ne laisse pas une préférence « haute » inaccessible.
+  useEffect(() => {
+    if (entitlementLoaded && !premium && quality === 'haute') {
+      setAudioQuality('standard');
+      setQualityState('standard');
+    }
+  }, [entitlementLoaded, premium, quality]);
 
   const selected = audioQualities.find((item) => item.value === quality) ?? audioQualities[1];
 
@@ -33,6 +44,8 @@ export function DataSaverSettings() {
             type="button"
             role="radio"
             aria-checked={quality === item.value}
+            disabled={entitlementLoaded && !premium && item.value === 'haute'}
+            title={item.value === 'haute' && !premium ? 'Réservé aux abonnés Premium' : undefined}
             onClick={() => {
               setAudioQuality(item.value);
               setQualityState(item.value);
@@ -41,13 +54,18 @@ export function DataSaverSettings() {
               quality === item.value
                 ? 'border-primary bg-primary/15 text-primary'
                 : 'border-line text-subtle hover:text-white'
-            }`}
+            } disabled:cursor-not-allowed disabled:opacity-40`}
           >
             {item.label}
           </button>
         ))}
       </div>
       <p className="mt-2 text-[11px] text-muted">{selected.detail}</p>
+      {entitlementLoaded && !premium && (
+        <p className="mt-1 text-[11px] text-primary">
+          La qualité haute est réservée aux abonnés Premium.
+        </p>
+      )}
 
       <button
         type="button"

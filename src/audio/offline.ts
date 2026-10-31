@@ -1,4 +1,5 @@
 import { api } from '../api/musicApi';
+import { useSubscriptionStore } from '../store/subscriptionStore';
 import type { Track } from '../types/music';
 import { canDownloadNow } from '../utils/dataSaver';
 
@@ -65,6 +66,11 @@ export function isDownloaded(trackId: string): boolean {
 
 /** Télécharge un titre (Wi-Fi requis selon les préférences). */
 export async function downloadTrack(track: Track): Promise<void> {
+  if (!useSubscriptionStore.getState().entitlement.active) {
+    // shortcut: un titre déjà téléchargé reste lisible après expiration du
+    // pass ; purger le cache à l'expiration si le hors ligne doit être coupé.
+    throw new Error('Les téléchargements hors ligne sont réservés aux abonnés Premium.');
+  }
   if (!downloadsSupported()) {
     throw new Error('Le téléchargement hors ligne n’est pas pris en charge par ce navigateur.');
   }

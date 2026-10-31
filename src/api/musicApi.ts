@@ -22,6 +22,13 @@ import type {
   Track,
   TrackInput,
 } from '../types/music';
+import type {
+  CheckoutInput,
+  CheckoutResult,
+  SubscriptionCatalog,
+  SubscriptionOverview,
+  SubscriptionStatusResult,
+} from '../types/subscription';
 
 /**
  * Client du backend Mixify (Next.js, routes `/api/...`).
@@ -1138,4 +1145,25 @@ export function registerRequest(input: {
 
 export function meRequest(): Promise<{ user: AuthUser }> {
   return request<{ user: AuthUser }>('/api/auth/me');
+}
+
+// ------------------------------------------------------------ subscriptions
+
+export function subscriptionCatalogRequest(): Promise<SubscriptionCatalog> {
+  return request<SubscriptionCatalog>('/api/subscriptions/plans');
+}
+
+export function subscriptionOverviewRequest(): Promise<SubscriptionOverview> {
+  return request<SubscriptionOverview>('/api/subscriptions/me');
+}
+
+export function subscriptionCheckoutRequest(input: CheckoutInput): Promise<CheckoutResult> {
+  return request<CheckoutResult>('/api/subscriptions/checkout', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function subscriptionStatusRequest(id: string): Promise<SubscriptionStatusResult> {
+  return request<SubscriptionStatusResult>(`/api/subscriptions/${encodeURIComponent(id)}`);
 }

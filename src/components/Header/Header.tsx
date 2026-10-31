@@ -23,6 +23,7 @@ const TITLES: Record<ViewName, string> = {
   library: 'Bibliothèque',
   artist: 'Espace artiste',
   profile: 'Profil',
+  subscription: 'Abonnement',
   admin: 'Administration',
 };
 

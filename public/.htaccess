@@ -1,6 +1,6 @@
-# Route publique `/track/<id>` : rendue par le client React, pas par un fichier.
+# `/track/<id>` et son image Open Graph sont servis par track.php (relais Next.js).
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteRule ^track/[^/]+/?$ index.html [L]
+  RewriteRule ^track/([^/]+)/opengraph-image/?$ track.php?id=$1&og=1 [QSA,L]
+  RewriteRule ^track/([^/]+)/?$ track.php?id=$1 [QSA,L]
 </IfModule>

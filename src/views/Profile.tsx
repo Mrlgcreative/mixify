@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   BarChart3,
+  Crown,
   Heart,
   History,
   ListMusic,
@@ -28,6 +29,7 @@ import { useHistory, useLibrary, type AsyncState } from '../hooks/useMusicApi';
 import { useAuthStore } from '../store/authStore';
 import { useFollows } from '../store/followsStore';
 import { usePlayer } from '../store/playerStore';
+import { useSubscriptionStore } from '../store/subscriptionStore';
 import type { AuthUser } from '../types/auth';
 import type { HistoryEntry, Library, ViewName } from '../types/music';
 import { computeProfileStats } from '../utils/profileStats';
@@ -63,6 +65,7 @@ export function Profile({ onSelectPlaylist, onNavigate }: ProfileProps) {
   const [historyRevision, setHistoryRevision] = useState(0);
   const library = useLibrary();
   const history = useHistory(historyRevision);
+  const premium = useSubscriptionStore((s) => s.entitlement.active);
 
   if (!user) return null;
 
@@ -81,6 +84,17 @@ export function Profile({ onSelectPlaylist, onNavigate }: ProfileProps) {
           <span className="w-fit rounded-full bg-black/30 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-subtle">
             {ROLE_LABELS[user.role] ?? user.role}
           </span>
+          <button
+            type="button"
+            onClick={() => onNavigate('subscription')}
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+              premium
+                ? 'bg-primary text-primary-contrast hover:brightness-110'
+                : 'border border-primary/50 text-primary hover:bg-primary/10'
+            }`}
+          >
+            <Crown size={14} /> {premium ? 'Premium actif' : 'Passer Premium'}
+          </button>
           {user.role === 'admin' && (
             <button
               type="button"

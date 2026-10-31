@@ -216,7 +216,15 @@ export type RepeatMode = 'off' | 'all' | 'one';
 export type TransitionMode = 'off' | 'automix' | 'crossfade';
 
 /** Vue de l'application (pas de router : navigation locale pilotée par l'état). */
-export type ViewName = 'home' | 'search' | 'charts' | 'library' | 'artist' | 'profile' | 'admin';
+export type ViewName =
+  | 'home'
+  | 'search'
+  | 'charts'
+  | 'library'
+  | 'artist'
+  | 'profile'
+  | 'subscription'
+  | 'admin';
 /** État du lecteur — miroir du store Zustand. */
 export interface PlayerState {
   queue: Track[];
