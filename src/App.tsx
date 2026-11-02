@@ -23,6 +23,7 @@ import { Subscription } from './views/Subscription';
 import { AlbumDetail } from './views/AlbumDetail';
 import { ArtistDetail } from './views/ArtistDetail';
 import { TrackShareView } from './views/TrackShare';
+import { PrivacyView } from './views/Privacy';
 import { useAuthStore } from './store/authStore';
 import { useFollows } from './store/followsStore';
 import { useLibraryStore } from './store/libraryStore';
@@ -204,6 +205,9 @@ export default function App() {
   // Lien de partage public : la carte du morceau s'affiche sans compte.
   const sharedTrackId = sharedTrackIdFromPath();
   if (sharedTrackId) return <TrackShareView id={sharedTrackId} />;
+
+  // Page légale publique : accessible sans compte (exigée par le Play Store).
+  if (window.location.pathname.replace(/\/+$/, '') === '/privacy') return <PrivacyView />;
 
   if (!onboarded) return <Onboarding onFinish={finishOnboarding} />;
 

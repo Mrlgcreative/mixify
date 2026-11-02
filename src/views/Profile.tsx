@@ -395,6 +395,19 @@ function SettingsTab() {
       </section>
 
       <section className="rounded-panel border border-line bg-card px-4 py-4">
+        <p className="text-sm font-semibold text-white">Confidentialité</p>
+        <p className="mb-3 mt-1 text-xs text-muted">
+          Quelles données Mixify traite, pourquoi, et comment les supprimer.
+        </p>
+        <a
+          href="/privacy"
+          className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-semibold text-white transition hover:border-primary hover:text-primary"
+        >
+          <ShieldCheck size={16} /> Politique de confidentialité
+        </a>
+      </section>
+
+      <section className="rounded-panel border border-line bg-card px-4 py-4">
         <p className="text-sm font-semibold text-white">Session</p>
         <p className="mb-3 mt-1 text-xs text-muted">
           Déconnecte ce navigateur. Votre historique et vos abonnements restent liés au compte.
