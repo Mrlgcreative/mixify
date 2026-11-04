@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.imasomo.mixify",
+      "sha256_cert_fingerprints": [
+        "D4:10:31:F4:6C:05:71:CC:19:37:EB:DD:E8:D3:1C:5A:E0:7A:EB:6F:DA:47:E7:FC:DB:37:6A:D8:17:9F:A9:C2"
+      ]
+    }
+  }
+]
