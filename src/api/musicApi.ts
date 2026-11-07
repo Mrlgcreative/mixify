@@ -508,6 +508,8 @@ export interface MusicApi {
   removeTrackFromPlaylist(playlistTrackId: string): Promise<void>;
   /** Ordre et transitions d'un mix IA (rejette si l'appel échoue : la lecture continue en local). */
   getMixPlan(trackIds: string[]): Promise<MixPlan>;
+  /** Mixe des morceaux (ordre backend renvoyé) : `tempo`, `by_artist`, `random`, `ai`. */
+  createMix(trackIds: string[], mixType?: 'tempo' | 'by_artist' | 'random' | 'ai'): Promise<Track[]>;
   /** Téléverse une image (avatar / pochette / bannière) vers R2. */
   uploadImage(file: File, folder?: string): Promise<string>;
   /** Téléverse le fichier vers R2 puis publie le morceau au catalogue. */
@@ -1057,6 +1059,14 @@ class MixifyApi implements MusicApi {
     });
 
     return { order: mix.map((item) => item.id), transitions };
+  }
+
+  async createMix(trackIds: string[], mixType: 'tempo' | 'by_artist' | 'random' | 'ai' = 'tempo'): Promise<Track[]> {
+    const { mix } = await request<{ mix: ApiTrack[] }>('/api/mix', {
+      method: 'POST',
+      body: JSON.stringify({ trackIds, mixType, crossfadeDuration: 8 }),
+    });
+    return (mix ?? []).map(toTrack);
   }
 
   async uploadImage(file: File, folder = 'images'): Promise<string> {

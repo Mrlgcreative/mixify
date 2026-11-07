@@ -231,6 +231,7 @@ export type ViewName =
   | 'search'
   | 'charts'
   | 'library'
+  | 'mix'
   | 'artist'
   | 'profile'
   | 'subscription'

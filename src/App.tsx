@@ -13,6 +13,7 @@ import { Player } from './components/Player/Player';
 import { QueuePanel } from './components/Queue/QueuePanel';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { Home } from './views/Home';
+import { MixView } from './views/MixView';
 import { Admin } from './views/Admin';
 import { ArtistStudio } from './views/ArtistStudio';
 import { LibraryView, PlaylistDetail } from './views/Library';
@@ -324,6 +325,7 @@ export default function App() {
                 {view === 'search' && <SearchView query={query} onSearch={changeQuery} />}
                 {view === 'charts' && <ChartsView />}
                 {view === 'library' && <LibraryView onSelect={openPlaylist} />}
+                {view === 'mix' && <MixView />}
                 {view === 'artist' && <ArtistStudio />}
                 {view === 'admin' && <Admin />}
                 {view === 'subscription' && <Subscription />}
