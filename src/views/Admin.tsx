@@ -3,12 +3,14 @@ import {
   BadgeCheck,
   Ban,
   Check,
+  CreditCard,
   LayoutDashboard,
   Loader2,
   Mic2,
   Music4,
   ScrollText,
   Search,
+  Settings,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -28,7 +30,15 @@ import { useAsync, type AsyncState } from '../hooks/useMusicApi';
 import { useAuthStore } from '../store/authStore';
 import type { Role } from '../types/auth';
 
-type Tab = 'overview' | 'verifications' | 'users' | 'artists' | 'tracks' | 'logs';
+type Tab =
+  | 'overview'
+  | 'verifications'
+  | 'users'
+  | 'artists'
+  | 'tracks'
+  | 'subscriptions'
+  | 'config'
+  | 'logs';
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: "Vue d'ensemble", icon: LayoutDashboard },
@@ -36,6 +46,8 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'users', label: 'Utilisateurs', icon: Users },
   { id: 'artists', label: 'Artistes', icon: Mic2 },
   { id: 'tracks', label: 'Morceaux', icon: Music4 },
+  { id: 'subscriptions', label: 'Abonnements', icon: CreditCard },
+  { id: 'config', label: 'Configuration', icon: Settings },
   { id: 'logs', label: 'Journal', icon: ScrollText },
 ];
 
@@ -115,6 +127,8 @@ export function Admin() {
       {tab === 'users' && <UsersTab />}
       {tab === 'artists' && <ArtistsTab />}
       {tab === 'tracks' && <TracksTab />}
+      {tab === 'subscriptions' && <SubscriptionsTab />}
+      {tab === 'config' && <ConfigTab />}
       {tab === 'logs' && <LogsTab />}
     </div>
   );
@@ -927,6 +941,214 @@ function ListState<T>({ state }: { state: AsyncState<Page<T>> }) {
   }
   if (state.data && state.data.items.length === 0) return <Empty text="Aucun résultat." />;
   return null;
+}
+
+// ---------------------------------------------------------------- abonnements
+
+const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {
+  pending: 'En attente',
+  active: 'Actif',
+  failed: 'Échoué / révoqué',
+};
+
+function SubscriptionsTab() {
+  const ask = useConfirm();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const subscriptions = useResource(() => adminApi.subscriptions(), []);
+
+  const update = async (id: string, action: 'activate' | 'revoke') => {
+    const ok = await ask({
+      title:
+        action === 'activate'
+          ? 'Activer cet abonnement ?'
+          : 'Révoquer cet abonnement ?',
+      description:
+        action === 'activate'
+          ? 'La période du pass démarre aujourd’hui, en plus de celle déjà en cours.'
+          : 'Le Premium de cet utilisateur s’arrête immédiatement.',
+      confirmLabel: action === 'activate' ? 'Activer' : 'Révoquer',
+      danger: action === 'revoke',
+    });
+    if (!ok) return;
+    setBusy(id);
+    try {
+      await adminApi.updateSubscription(id, action);
+      subscriptions.refresh();
+      toast.success(action === 'activate' ? 'Abonnement activé.' : 'Abonnement révoqué.');
+    } catch (error) {
+      toast.error(message(error, 'Action impossible'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (subscriptions.loading && !subscriptions.data) return <Loading />;
+  if (subscriptions.error) {
+    return <ErrorState error={subscriptions.error} onRetry={subscriptions.retry} />;
+  }
+  const rows = subscriptions.data ?? [];
+
+  return (
+    <div className="px-4 py-5 md:px-6">
+      <h2 className="text-2xl font-extrabold tracking-tight text-white">Abonnements</h2>
+      <p className="mt-1 text-sm text-muted">
+        Passes Premium : active-les manuellement ou révoque-les. La révocation coupe le Premium
+        immédiatement.
+      </p>
+
+      {rows.length === 0 ? (
+        <Empty text="Aucun abonnement pour l’instant." />
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {rows.map((row) => (
+            <li key={row.id} className="rounded-panel bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-white">
+                    {row.user_name ?? row.user_email ?? row.user_id.slice(0, 8)}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {row.user_email ?? ''} · {row.provider} · {row.amount} {row.currency}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    Plan {row.plan} · {SUBSCRIPTION_STATUS_LABELS[row.status] ?? row.status}
+                    {row.expires_at
+                      ? ` · jusqu’au ${formatDate(row.expires_at)}`
+                      : ` · créé le ${formatDate(row.created_at)}`}
+                  </p>
+                  {row.failure_message ? (
+                    <p className="mt-1 text-xs text-danger">{row.failure_message}</p>
+                  ) : null}
+                </div>
+                <div className="flex gap-2">
+                  {row.status === 'active' ? (
+                    <button
+                      type="button"
+                      disabled={busy === row.id}
+                      onClick={() => void update(row.id, 'revoke')}
+                      className={dangerButton}
+                    >
+                      <Ban size={14} /> Révoquer
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy === row.id}
+                      onClick={() => void update(row.id, 'activate')}
+                      className={primaryButton}
+                    >
+                      <Check size={14} /> Activer
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- configuration
+
+function ConfigTab() {
+  const ask = useConfirm();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const config = useResource(() => adminApi.config(), []);
+
+  const toggle = async (next: boolean) => {
+    const ok = await ask({
+      title: next ? 'Activer les abonnements ?' : 'Désactiver les abonnements ?',
+      description: next
+        ? 'Les utilisateurs pourront à nouveau acheter des passes.'
+        : 'Les nouveaux checkouts seront refusés (503). Les abonnements actifs restent valides.',
+      confirmLabel: next ? 'Activer' : 'Désactiver',
+      danger: !next,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await adminApi.updateConfig(next);
+      config.refresh();
+      toast.success(next ? 'Abonnements activés.' : 'Abonnements désactivés.');
+    } catch (error) {
+      toast.error(message(error, 'Action impossible'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (config.loading && !config.data) return <Loading />;
+  if (config.error) {
+    return <ErrorState error={config.error} onRetry={config.retry} />;
+  }
+  const data = config.data;
+
+  return (
+    <div className="px-4 py-5 md:px-6">
+      <h2 className="text-2xl font-extrabold tracking-tight text-white">Configuration</h2>
+      <p className="mt-1 text-sm text-muted">
+        Interrupteurs de la plateforme et catalogue des abonnements.
+      </p>
+
+      <section className="mt-5 rounded-panel bg-card p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-semibold text-white">Abonnements</p>
+            <p className="mt-1 max-w-md text-xs text-muted">
+              {data?.subscriptions_enabled
+                ? 'Les utilisateurs peuvent acheter des passes Premium.'
+                : 'Les nouveaux achats sont refusés. Les passes déjà actives restent valides.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={data?.subscriptions_enabled === true}
+            aria-label="Abonnements activés"
+            disabled={busy || !data}
+            onClick={() => void toggle(!(data?.subscriptions_enabled ?? true))}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+              data?.subscriptions_enabled ? 'bg-primary' : 'bg-elevated'
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition ${
+                data?.subscriptions_enabled ? 'left-[22px]' : 'left-0.5'
+              }`}
+            />
+          </button>
+        </div>
+      </section>
+
+      <section className="mt-4 rounded-panel bg-card p-4">
+        <p className="font-semibold text-white">Offres et opérateurs</p>
+        <p className="mt-1 text-xs text-muted">
+          Définis dans le code du backend — modifiable en redéploiement, pas depuis cette page.
+        </p>
+        <ul className="mt-3 space-y-2">
+          {(data?.plans ?? []).map((plan) => (
+            <li key={plan.id} className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-white">
+                {plan.label} <span className="text-xs text-muted">· {plan.note}</span>
+              </span>
+              <span className="shrink-0 text-subtle">
+                {plan.price} {data?.currency} / {plan.days} j
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-muted">
+          Opérateurs : {(data?.providers ?? []).map((p) => p.label).join(', ') || 'aucun'} · Paiement{' '}
+          {data?.paymentsConfigured ? 'configuré' : 'non configuré'}.
+        </p>
+      </section>
+    </div>
+  );
 }
 
 function Loading() {

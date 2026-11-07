@@ -76,6 +76,32 @@ export interface AdminOverview {
   applications: { total: number; active: number; suspended: number; revoked: number };
 }
 
+export interface AdminSubscription {
+  id: string;
+  user_id: string;
+  user_name?: string | null;
+  user_email?: string | null;
+  plan: 'daily' | 'weekly' | 'monthly';
+  status: 'pending' | 'active' | 'failed';
+  amount: string;
+  currency: string;
+  provider: string;
+  phone: string;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  paid_at?: string | null;
+  failure_message?: string | null;
+  created_at?: string | null;
+}
+
+export interface AdminConfig {
+  subscriptions_enabled: boolean;
+  plans: Array<{ id: string; label: string; price: string; days: number; note: string }>;
+  providers: Array<{ id: string; label: string; hint: string }>;
+  currency: string;
+  paymentsConfigured: boolean;
+}
+
 export interface Page<T> {
   items: T[];
   total: number;
@@ -177,5 +203,29 @@ export const adminApi = {
       `/api/admin/logs${query({ ...params, page: current, limit: PAGE_SIZE })}`,
     );
     return page(result.logs, result.pagination, current);
+  },
+
+  subscriptions(): Promise<AdminSubscription[]> {
+    return request<{ subscriptions: AdminSubscription[] }>('/api/admin/subscriptions').then(
+      (r) => r.subscriptions,
+    );
+  },
+
+  updateSubscription(id: string, action: 'activate' | 'revoke') {
+    return request<{ subscription: AdminSubscription }>(`/api/admin/subscriptions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action }),
+    }).then((r) => r.subscription);
+  },
+
+  config(): Promise<AdminConfig> {
+    return request<{ config: AdminConfig }>('/api/admin/config').then((r) => r.config);
+  },
+
+  updateConfig(subscriptionsEnabled: boolean) {
+    return request<{ config: { subscriptions_enabled: boolean } }>('/api/admin/config', {
+      method: 'PATCH',
+      body: JSON.stringify({ subscriptions_enabled: subscriptionsEnabled }),
+    }).then((r) => r.config);
   },
 };
