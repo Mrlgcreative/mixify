@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Headphones, Loader2, Mic2 } from 'lucide-react';
 
+import { verifyEmailResendRequest } from '../../api/musicApi';
 import { useAuthStore } from '../../store/authStore';
 import { Logo } from '../Logo/Logo';
 import { ArtistRegister } from './ArtistRegister';
@@ -149,8 +150,11 @@ function LoginForm({ artist = false }: { artist?: boolean }) {
 
   const busy = useAuthStore((s) => s.busy);
   const error = useAuthStore((s) => s.error);
+  const unverifiedEmail = useAuthStore((s) => s.unverifiedEmail);
   const login = useAuthStore((s) => s.login);
   const clearError = useAuthStore((s) => s.clearError);
+  const [resent, setResent] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -260,6 +264,28 @@ function LoginForm({ artist = false }: { artist?: boolean }) {
             <p role="alert" className="text-xs leading-snug text-danger">
               {message}
             </p>
+          )}
+
+          {unverifiedEmail && (
+            <div className="rounded-card border border-primary/30 bg-primary/10 px-3 py-3 text-xs leading-relaxed text-subtle">
+              <p>
+                Ton adresse n’est pas encore vérifiée. {resent ? 'Un nouveau lien vient d’être envoyé.' : 'Renvie-toi le lien et clique dessus, puis réessaie.'}
+              </p>
+              <button
+                type="button"
+                disabled={resendBusy || resent}
+                onClick={() => {
+                  setResendBusy(true);
+                  verifyEmailResendRequest(unverifiedEmail)
+                    .then(() => setResent(true))
+                    .catch(() => setLocalError('Renvoi impossible. Réessaie plus tard.'))
+                    .finally(() => setResendBusy(false));
+                }}
+                className="mt-2 font-bold text-primary underline-offset-2 hover:underline disabled:opacity-40"
+              >
+                {resendBusy ? 'Envoi…' : 'Renvoyer le lien'}
+              </button>
+            </div>
           )}
 
           <button

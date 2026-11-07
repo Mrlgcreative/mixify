@@ -26,6 +26,7 @@ import type {
 import type {
   CheckoutInput,
   CheckoutResult,
+  Subscription,
   SubscriptionCatalog,
   SubscriptionOverview,
   SubscriptionStatusResult,
@@ -210,9 +211,9 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     throw new Error('Impossible de joindre le serveur. Vérifiez votre connexion.');
   }
 
-  const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+  const payload = (await response.json().catch(() => null)) as { error?: string; code?: string } | null;
   if (!response.ok) {
-    throw new ApiError(payload?.error ?? `Erreur ${response.status}`, response.status);
+    throw new ApiError(payload?.error ?? `Erreur ${response.status}`, response.status, payload?.code);
   }
   return payload as T;
 }
@@ -220,11 +221,13 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 /** Erreur HTTP du backend (permet de distinguer un jeton invalide d'une panne). */
 export class ApiError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -1204,6 +1207,14 @@ export function subscriptionStatusRequest(id: string): Promise<SubscriptionStatu
 
 export function subscriptionTrialRequest(): Promise<{ subscription: Subscription }> {
   return request<{ subscription: Subscription }>('/api/subscriptions/trial', { method: 'POST' });
+}
+
+/** Renvoi du lien de vérification d'email (public, sans token). */
+export function verifyEmailResendRequest(email: string): Promise<{ message: string }> {
+  return request<{ message: string }>('/api/auth/verify-email/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
 }
 
 // ---------------------------------------------------------- notifications

@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { completeMobileLogin, setToken } from './api/musicApi';
 import { AdGate } from './components/Ads/AdGate';
 import { AuthScreen } from './components/Auth/AuthScreen';
+import { VerificationGate } from './components/Auth/VerificationGate';
 import { Onboarding } from './components/Onboarding/Onboarding';
 import { Header } from './components/Header/Header';
 import { MobileNav } from './components/MobileNav/MobileNav';
@@ -221,6 +222,9 @@ export default function App() {
   }
 
   if (!user) return <AuthScreen key={authMode} initialMode={authMode} />;
+
+  // Adresse non vérifiée : aucun accès à l'app avant confirmation du lien email.
+  if (user.email_verified === false) return <VerificationGate />;
 
   const view = nav.stack[nav.cursor];
 

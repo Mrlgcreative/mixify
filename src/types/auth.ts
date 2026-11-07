@@ -6,6 +6,8 @@ export interface AuthUser {
   email: string;
   name: string | null;
   role: Role;
+  /** Adresse confirmée via le lien de vérification (false = accès bloqué). */
+  email_verified?: boolean;
   /** Date de naissance (comptes artistes uniquement), au format AAAA-MM-JJ. */
   birth_date?: string | null;
   avatar_url?: string | null;

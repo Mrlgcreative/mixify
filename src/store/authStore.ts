@@ -5,6 +5,8 @@ import type { ArtistSignupDetails, AuthUser, Role } from '../types/auth';
 
 interface AuthStore {
   user: AuthUser | null;
+  /** Email d'un login refusé pour adresse non vérifiée (renvoi possible). */
+  unverifiedEmail: string | null;
   /** Session relue (ou absence de session confirmée). */
   ready: boolean;
   busy: boolean;
@@ -54,6 +56,7 @@ function writeCachedUser(user: AuthUser | null): void {
 /** Session du front : token Bearer conservé en localStorage, utilisateur relu via /api/auth/me. */
 export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
+  unverifiedEmail: null,
   ready: false,
   busy: false,
   error: null,
@@ -93,14 +96,18 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   async login(email, password, role) {
-    set({ busy: true, error: null });
+    set({ busy: true, error: null, unverifiedEmail: null });
     try {
       const { token, user } = await loginRequest(email, password, role);
       setToken(token);
       writeCachedUser(user);
       set({ user });
     } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Connexion impossible' });
+      set({
+        error: error instanceof Error ? error.message : 'Connexion impossible',
+        unverifiedEmail:
+          error instanceof ApiError && error.code === 'email_unverified' ? email : null,
+      });
       throw error;
     } finally {
       set({ busy: false });
@@ -125,7 +132,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
   logout() {
     setToken(null);
     writeCachedUser(null);
-    set({ user: null, error: null });
+    set({ user: null, error: null, unverifiedEmail: null });
   },
 
   setUser(user) {
