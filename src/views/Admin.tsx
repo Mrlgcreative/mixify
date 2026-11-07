@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   BadgeCheck,
   Ban,
@@ -1057,13 +1057,20 @@ function ConfigTab() {
   const ask = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [emailFrom, setEmailFrom] = useState('');
   const config = useResource(() => adminApi.config(), []);
 
   const toggle = async (
-    key: 'subscriptions_enabled' | 'trial_enabled',
+    key: 'subscriptions_enabled' | 'trial_enabled' | 'welcome_email_enabled' | 'reset_email_enabled',
     next: boolean,
   ) => {
-    const noun = key === 'trial_enabled' ? 'l’essai gratuit' : 'les abonnements';
+    const nouns: Record<string, string> = {
+      subscriptions_enabled: 'les abonnements',
+      trial_enabled: 'l’essai gratuit',
+      welcome_email_enabled: 'l’email de bienvenue',
+      reset_email_enabled: 'l’email de réinitialisation',
+    };
+    const noun = nouns[key];
     const ok = await ask({
       title: `${next ? 'Activer' : 'Désactiver'} ${noun} ?`,
       description:
@@ -1071,20 +1078,46 @@ function ConfigTab() {
           ? next
             ? 'Les utilisateurs éligibles pourront à nouveau réclamer leur mois offert.'
             : 'Les nouvelles réclamations d’essai seront refusées (503). Les essais déjà activés restent valides.'
-          : next
-            ? 'Les utilisateurs pourront à nouveau acheter des passes.'
-            : 'Les nouveaux checkouts seront refusés (503). Les abonnements actifs restent valides.',
+          : key === 'welcome_email_enabled'
+            ? next
+              ? 'Un email de bienvenue partira à chaque nouvelle inscription.'
+              : 'Les inscriptions ne recevront plus d’email de bienvenue.'
+            : key === 'reset_email_enabled'
+              ? next
+                ? 'Les demandes de lien de réinitialisation enverront un email.'
+                : 'Les liens de réinitialisation ne seront plus envoyés.'
+              : next
+                ? 'Les utilisateurs pourront à nouveau acheter des passes.'
+                : 'Les nouveaux checkouts seront refusés (503). Les abonnements actifs restent valides.',
       confirmLabel: next ? 'Activer' : 'Désactiver',
       danger: !next,
     });
     if (!ok) return;
     setBusy(true);
     try {
-      await adminApi.updateConfig({ [key]: next } as { subscriptions_enabled?: boolean; trial_enabled?: boolean });
+      await adminApi.updateConfig({ [key]: next } as Parameters<typeof adminApi.updateConfig>[0]);
       config.refresh();
       toast.success(next ? `${noun} activés.` : `${noun} désactivés.`);
     } catch (error) {
       toast.error(message(error, 'Action impossible'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveEmailFrom = async () => {
+    const value = emailFrom.trim().toLowerCase();
+    if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      toast.error('Adresse expéditrice invalide.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminApi.updateConfig({ email_from: value });
+      config.refresh();
+      toast.success('Adresse expéditrice enregistrée.');
+    } catch (error) {
+      toast.error(message(error, 'Enregistrement impossible'));
     } finally {
       setBusy(false);
     }
@@ -1095,6 +1128,10 @@ function ConfigTab() {
     return <ErrorState error={config.error} onRetry={config.retry} />;
   }
   const data = config.data;
+
+  useEffect(() => {
+    if (data?.email_from) setEmailFrom((current) => current || data.email_from || '');
+  }, [data?.email_from]);
 
   return (
     <div className="px-4 py-5 md:px-6">
@@ -1163,6 +1200,63 @@ function ConfigTab() {
             />
           </button>
         </div>
+      </section>
+
+      <section className="mt-4 rounded-panel bg-card p-4">
+        <p className="font-semibold text-white">Emails transactionnels</p>
+        <p className="mt-1 max-w-md text-xs text-muted">
+          L’adresse expéditrice prime sur la configuration serveur (Resend). Elle doit appartenir
+          au domaine vérifié Resend.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            type="email"
+            value={emailFrom}
+            onChange={(event) => setEmailFrom(event.target.value)}
+            placeholder="noreply@mixify.imasomo.com"
+            aria-label="Adresse expéditrice"
+            className="min-w-0 flex-1 rounded-card border border-line bg-elevated px-3 py-2 text-sm text-white placeholder:text-muted focus:border-primary focus:outline-none"
+          />
+          <button type="button" disabled={busy || !data} onClick={() => void saveEmailFrom()} className={primaryButton}>
+            <Check size={14} /> Enregistrer
+          </button>
+        </div>
+        {[
+          {
+            key: 'welcome_email_enabled' as const,
+            label: 'Email de bienvenue',
+            hint: 'Envoyé automatiquement à chaque inscription.',
+          },
+          {
+            key: 'reset_email_enabled' as const,
+            label: 'Email de réinitialisation',
+            hint: 'Envoyé quand un utilisateur demande un nouveau mot de passe.',
+          },
+        ].map((item) => {
+          const enabled = data?.[item.key] === true;
+          return (
+            <div key={item.key} className="mt-3 flex flex-wrap items-start justify-between gap-3 border-t border-line pt-3">
+              <div>
+                <p className="text-sm font-semibold text-white">{item.label}</p>
+                <p className="mt-0.5 max-w-md text-xs text-muted">{item.hint}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={enabled}
+                aria-label={`${item.label} activé`}
+                disabled={busy || !data}
+                onClick={() => void toggle(item.key, !enabled)}
+                className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? 'bg-primary' : 'bg-elevated'}`}
+              >
+                <span
+                  aria-hidden
+                  className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition ${enabled ? 'left-[22px]' : 'left-0.5'}`}
+                />
+              </button>
+            </div>
+          );
+        })}
       </section>
 
       <section className="mt-4 rounded-panel bg-card p-4">
