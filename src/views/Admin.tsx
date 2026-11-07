@@ -1059,21 +1059,30 @@ function ConfigTab() {
   const [busy, setBusy] = useState(false);
   const config = useResource(() => adminApi.config(), []);
 
-  const toggle = async (next: boolean) => {
+  const toggle = async (
+    key: 'subscriptions_enabled' | 'trial_enabled',
+    next: boolean,
+  ) => {
+    const noun = key === 'trial_enabled' ? 'l’essai gratuit' : 'les abonnements';
     const ok = await ask({
-      title: next ? 'Activer les abonnements ?' : 'Désactiver les abonnements ?',
-      description: next
-        ? 'Les utilisateurs pourront à nouveau acheter des passes.'
-        : 'Les nouveaux checkouts seront refusés (503). Les abonnements actifs restent valides.',
+      title: `${next ? 'Activer' : 'Désactiver'} ${noun} ?`,
+      description:
+        key === 'trial_enabled'
+          ? next
+            ? 'Les utilisateurs éligibles pourront à nouveau réclamer leur mois offert.'
+            : 'Les nouvelles réclamations d’essai seront refusées (503). Les essais déjà activés restent valides.'
+          : next
+            ? 'Les utilisateurs pourront à nouveau acheter des passes.'
+            : 'Les nouveaux checkouts seront refusés (503). Les abonnements actifs restent valides.',
       confirmLabel: next ? 'Activer' : 'Désactiver',
       danger: !next,
     });
     if (!ok) return;
     setBusy(true);
     try {
-      await adminApi.updateConfig(next);
+      await adminApi.updateConfig({ [key]: next } as { subscriptions_enabled?: boolean; trial_enabled?: boolean });
       config.refresh();
-      toast.success(next ? 'Abonnements activés.' : 'Abonnements désactivés.');
+      toast.success(next ? `${noun} activés.` : `${noun} désactivés.`);
     } catch (error) {
       toast.error(message(error, 'Action impossible'));
     } finally {
@@ -1110,7 +1119,7 @@ function ConfigTab() {
             aria-checked={data?.subscriptions_enabled === true}
             aria-label="Abonnements activés"
             disabled={busy || !data}
-            onClick={() => void toggle(!(data?.subscriptions_enabled ?? true))}
+            onClick={() => void toggle('subscriptions_enabled', !(data?.subscriptions_enabled ?? true))}
             className={`relative h-7 w-12 shrink-0 rounded-full transition ${
               data?.subscriptions_enabled ? 'bg-primary' : 'bg-elevated'
             }`}
@@ -1119,6 +1128,37 @@ function ConfigTab() {
               aria-hidden
               className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition ${
                 data?.subscriptions_enabled ? 'left-[22px]' : 'left-0.5'
+              }`}
+            />
+          </button>
+        </div>
+      </section>
+
+      <section className="mt-4 rounded-panel bg-card p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-semibold text-white">Essai gratuit</p>
+            <p className="mt-1 max-w-md text-xs text-muted">
+              {data?.trial_enabled
+                ? 'Les utilisateurs éligibles peuvent réclamer leur mois offert (une fois par compte).'
+                : 'Les nouvelles réclamations d’essai sont refusées. Les essais déjà activés restent valides.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={data?.trial_enabled === true}
+            aria-label="Essai gratuit activé"
+            disabled={busy || !data}
+            onClick={() => void toggle('trial_enabled', !(data?.trial_enabled ?? true))}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+              data?.trial_enabled ? 'bg-primary' : 'bg-elevated'
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition ${
+                data?.trial_enabled ? 'left-[22px]' : 'left-0.5'
               }`}
             />
           </button>

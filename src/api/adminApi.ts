@@ -96,6 +96,7 @@ export interface AdminSubscription {
 
 export interface AdminConfig {
   subscriptions_enabled: boolean;
+  trial_enabled: boolean;
   plans: Array<{ id: string; label: string; price: string; days: number; note: string }>;
   providers: Array<{ id: string; label: string; hint: string }>;
   currency: string;
@@ -222,10 +223,10 @@ export const adminApi = {
     return request<{ config: AdminConfig }>('/api/admin/config').then((r) => r.config);
   },
 
-  updateConfig(subscriptionsEnabled: boolean) {
-    return request<{ config: { subscriptions_enabled: boolean } }>('/api/admin/config', {
+  updateConfig(input: { subscriptions_enabled?: boolean; trial_enabled?: boolean }) {
+    return request<{ config: AdminConfig }>('/api/admin/config', {
       method: 'PATCH',
-      body: JSON.stringify({ subscriptions_enabled: subscriptionsEnabled }),
+      body: JSON.stringify(input),
     }).then((r) => r.config);
   },
 };
