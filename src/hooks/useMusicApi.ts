@@ -9,6 +9,7 @@ import type {
   HistoryEntry,
   HomeFeed,
   Library,
+  Mix,
   Playlist,
   SearchResults,
   Track,
@@ -70,6 +71,11 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
 export function useHomeFeed(): AsyncState<HomeFeed> {
   const playlistRevision = useLibraryStore((state) => state.playlistRevision);
   return useAsync(() => api.getHome(), [playlistRevision]);
+}
+
+/** Mixes personnalisés générés côté serveur (anonymes = tendance). */
+export function useMixes(): AsyncState<Mix[]> {
+  return useAsync(() => api.getMixes(), []);
 }
 
 /** Recherche (déclenchée par `query`). */

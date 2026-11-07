@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Disc, Music, Search, UserRound, X } from 'lucide-react';
 
+import { NotificationBell } from '../Notifications/NotificationBell';
 import { AuthPanel } from '../Auth/AuthPanel';
 import { useAuthStore } from '../../store/authStore';
 import { useSearchSuggestions } from '../../hooks/useMusicApi';
@@ -185,6 +186,8 @@ export function Header({
           </div>
         )}
       </form>
+
+      <NotificationBell />
 
       {user && (
         <div className="relative md:hidden">

@@ -13,6 +13,7 @@ import type {
   HistoryEntry,
   HomeFeed,
   Library,
+  Mix,
   MixPlan,
   MixTransition,
   Playlist,
@@ -472,6 +473,8 @@ export type ChartPeriod = 'week' | 'month' | 'year';
 
 export interface MusicApi {
   getHome(): Promise<HomeFeed>;
+  /** Mixes personnalisés générés côté serveur (ou mix tendance en anonyme). */
+  getMixes(): Promise<Mix[]>;
   /** Classement des titres les plus écoutés sur la période (semaine/mois/année). */
   getChart(period: ChartPeriod): Promise<Track[]>;
   search(query: string): Promise<SearchResults>;
@@ -775,6 +778,27 @@ class MixifyApi implements MusicApi {
   async getTracks(): Promise<Track[]> {
     const { tracks } = await request<{ tracks: ApiTrack[] }>('/api/tracks');
     return tracks.map(toTrack);
+  }
+
+  async getMixes(): Promise<Mix[]> {
+    const { mixes } = await request<{
+      mixes: Array<{
+        id: string;
+        title: string;
+        subtitle?: string | null;
+        cover_url?: string | null;
+        estimated_duration_ms?: number | null;
+        tracks: ApiTrack[];
+      }>;
+    }>('/api/mixes');
+    return (mixes ?? []).map((mix) => ({
+      id: mix.id,
+      title: mix.title,
+      subtitle: mix.subtitle ?? undefined,
+      coverUrl: mix.cover_url ?? undefined,
+      tracks: (mix.tracks ?? []).map(toTrack),
+      estimatedDurationMs: mix.estimated_duration_ms ?? undefined,
+    }));
   }
 
   async getChart(period: ChartPeriod): Promise<Track[]> {
@@ -1166,4 +1190,41 @@ export function subscriptionCheckoutRequest(input: CheckoutInput): Promise<Check
 
 export function subscriptionStatusRequest(id: string): Promise<SubscriptionStatusResult> {
   return request<SubscriptionStatusResult>(`/api/subscriptions/${encodeURIComponent(id)}`);
+}
+
+// ---------------------------------------------------------- notifications
+
+export interface AppNotification {
+  id: string;
+  type: 'new_track' | 'verification' | 'subscription';
+  title: string;
+  body: string | null;
+  data: Record<string, unknown>;
+  read: boolean;
+  createdAt: string | null;
+}
+
+export interface NotificationsPage {
+  notifications: AppNotification[];
+  unreadCount: number;
+  page: number;
+  hasMore: boolean;
+}
+
+export function notificationsRequest(page = 1): Promise<NotificationsPage> {
+  return request<NotificationsPage>(`/api/notifications?page=${page}`);
+}
+
+export function markNotificationRead(id: string): Promise<void> {
+  return request<void>('/api/notifications', {
+    method: 'PATCH',
+    body: JSON.stringify({ id }),
+  });
+}
+
+export function markAllNotificationsRead(): Promise<void> {
+  return request<void>('/api/notifications', {
+    method: 'PATCH',
+    body: JSON.stringify({ all: true }),
+  });
 }

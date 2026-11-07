@@ -6,7 +6,7 @@ import { Cover } from '../components/common/Cover';
 import { ErrorState } from '../components/common/ErrorState';
 import { MediaCard } from '../components/common/MediaCard';
 import { SkeletonCard } from '../components/common/Skeleton';
-import { useHistory, useHomeFeed } from '../hooks/useMusicApi';
+import { useHistory, useHomeFeed, useMixes } from '../hooks/useMusicApi';
 import { usePlayer } from '../store/playerStore';
 import { useAuthStore } from '../store/authStore';
 import { isAlbum, isArtist, isPlaylist, isTrack } from '../utils/guards';
@@ -82,6 +82,38 @@ function ShelfRow({ shelf, onOpenAlbum, onOpenArtist }: ShelfProps & HomeProps) 
       })}
     </Carousel>
   );
+}
+
+/** Section « Tes mix » : mixes personnalisés générés côté serveur, lancés en un tap. */
+function MixesRow() {
+  const { data: mixes } = useMixes();
+  const playTrack = usePlayer((s) => s.playTrack);
+  if (!mixes || mixes.length === 0) return null;
+  return (
+    <Carousel title="Tes mix" subtitle="Générés pour toi, prêts à joueur">
+      {mixes.map((mix) => (
+        <MediaCard
+          key={mix.id}
+          seed={mix.id}
+          title={mix.title}
+          subtitle={
+            mix.subtitle ??
+            `${mix.tracks.length} titres · ${formatMixDuration(mix.estimatedDurationMs)}`
+          }
+          imageUrl={mix.coverUrl}
+          onPlay={() => mix.tracks[0] && void playTrack(mix.tracks[0], mix.tracks)}
+        />
+      ))}
+    </Carousel>
+  );
+}
+
+function formatMixDuration(ms?: number): string {
+  if (!ms) return '';
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} h ${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /** Raccourci compact d'une ligne : pochette, titre, lecture au survol. */
@@ -337,6 +369,7 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
       </section>
 
       <div className="mt-8">
+        <MixesRow />
         {otherShelves.map((shelf) => (
           <ShelfRow key={shelf.id} shelf={shelf} onOpenAlbum={onOpenAlbum} onOpenArtist={onOpenArtist} />
         ))}

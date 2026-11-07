@@ -157,6 +157,16 @@ export interface Shelf {
   items: Array<Track | Album | Artist | Playlist>;
 }
 
+/** Mix généré côté serveur (« Tes favoris en mix », etc.). */
+export interface Mix {
+  id: string;
+  title: string;
+  subtitle?: string;
+  coverUrl?: string;
+  tracks: Track[];
+  estimatedDurationMs?: number;
+}
+
 export interface HomeFeed {
   greeting: string;
   shelves: Shelf[];
