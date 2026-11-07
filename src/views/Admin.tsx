@@ -1123,15 +1123,16 @@ function ConfigTab() {
     }
   };
 
+  useEffect(() => {
+    const from = config.data?.email_from;
+    if (from) setEmailFrom((current) => current || from);
+  }, [config.data?.email_from]);
+
   if (config.loading && !config.data) return <Loading />;
   if (config.error) {
     return <ErrorState error={config.error} onRetry={config.retry} />;
   }
   const data = config.data;
-
-  useEffect(() => {
-    if (data?.email_from) setEmailFrom((current) => current || data.email_from || '');
-  }, [data?.email_from]);
 
   return (
     <div className="px-4 py-5 md:px-6">
