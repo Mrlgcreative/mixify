@@ -1217,6 +1217,30 @@ export function verifyEmailResendRequest(email: string): Promise<{ message: stri
   });
 }
 
+// ------------------------------------------------------------------ pairing
+
+export interface PairingDevice {
+  id: string;
+  device: string;
+  linkedAt: string | null;
+}
+
+export function pairingStartRequest(): Promise<{ code: string; qr: string; expiresAt: string | null }> {
+  return request<{ code: string; qr: string; expiresAt: string | null }>('/api/pairing/start', {
+    method: 'POST',
+  });
+}
+
+export function pairingListRequest(): Promise<{ pairings: PairingDevice[] }> {
+  return request<{ pairings: PairingDevice[] }>('/api/pairing');
+}
+
+export function pairingRevokeRequest(id: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/api/pairing/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
 // ---------------------------------------------------------- notifications
 
 export interface AppNotification {
