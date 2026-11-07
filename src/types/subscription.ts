@@ -1,6 +1,6 @@
 /** Abonnement Mixify — miroir des réponses `/api/subscriptions/*`. */
 
-export type SubscriptionPlanId = 'daily' | 'weekly' | 'monthly';
+export type SubscriptionPlanId = 'daily' | 'weekly' | 'monthly' | 'trial';
 export type SubscriptionStatus = 'pending' | 'active' | 'failed';
 
 export interface SubscriptionPlan {
@@ -51,6 +51,9 @@ export interface Entitlement {
 export interface SubscriptionOverview {
   entitlement: Entitlement;
   pending: Subscription | null;
+  trialAvailable?: boolean;
+  trialUsed?: boolean;
+  trialDays?: number;
 }
 
 export interface CheckoutInput {

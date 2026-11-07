@@ -1202,6 +1202,10 @@ export function subscriptionStatusRequest(id: string): Promise<SubscriptionStatu
   return request<SubscriptionStatusResult>(`/api/subscriptions/${encodeURIComponent(id)}`);
 }
 
+export function subscriptionTrialRequest(): Promise<{ subscription: Subscription }> {
+  return request<{ subscription: Subscription }>('/api/subscriptions/trial', { method: 'POST' });
+}
+
 // ---------------------------------------------------------- notifications
 
 export interface AppNotification {

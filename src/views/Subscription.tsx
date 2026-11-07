@@ -39,9 +39,11 @@ export function Subscription() {
   const loaded = useSubscriptionStore((s) => s.loaded);
   const loading = useSubscriptionStore((s) => s.loading);
   const busy = useSubscriptionStore((s) => s.busy);
+  const trialAvailable = useSubscriptionStore((s) => s.trialAvailable);
   const error = useSubscriptionStore((s) => s.error);
   const load = useSubscriptionStore((s) => s.load);
   const checkout = useSubscriptionStore((s) => s.checkout);
+  const claimTrial = useSubscriptionStore((s) => s.claimTrial);
   const poll = useSubscriptionStore((s) => s.poll);
   const clearPending = useSubscriptionStore((s) => s.clearPending);
   const toast = useToast();
@@ -76,6 +78,14 @@ export function Subscription() {
   const selectedProvider = provider || providers[0]?.id || '';
   const paymentsEnabled = catalog?.paymentsEnabled ?? false;
   const activePlan = plans.find((item) => item.id === entitlement.plan);
+  const activeLabel =
+    activePlan?.label ?? (entitlement.plan === 'trial' ? 'Essai gratuit' : 'Pass Premium');
+
+  const claim = async () => {
+    const warning = await claimTrial();
+    if (warning) toast.error(warning);
+    else toast.success('Ton mois offert est activé.');
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -128,7 +138,7 @@ export function Subscription() {
           <BadgeCheck size={28} className="shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-white">
-              {activePlan?.label ?? 'Pass Premium'} actif
+              {activeLabel} actif
               {entitlement.expiresAt && ` · encore ${daysLeft(entitlement.expiresAt)} jour(s)`}
             </p>
             <p className="text-xs text-subtle">
@@ -159,6 +169,27 @@ export function Subscription() {
             className="mt-3 text-xs font-semibold text-muted underline-offset-2 transition hover:text-white hover:underline"
           >
             Le paiement n’est pas arrivé ? Recommencer
+          </button>
+        </section>
+      )}
+
+      {trialAvailable && !entitlement.active && (
+        <section className="mt-4 flex flex-wrap items-center gap-4 rounded-panel border border-primary/40 bg-primary/10 p-4">
+          <Crown size={28} className="shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-white">Essai gratuit — 1 mois offert</p>
+            <p className="text-xs text-subtle">
+              Premium complet pendant 30 jours, sans carte bancaire. Une seule fois par compte.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void claim()}
+            className="flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-bold text-black transition enabled:hover:scale-[1.02] disabled:opacity-40"
+          >
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+            Activer l’essai
           </button>
         </section>
       )}
