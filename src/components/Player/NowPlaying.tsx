@@ -17,6 +17,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Speaker,
   X,
 } from 'lucide-react';
 
@@ -24,6 +25,7 @@ import { api, BASE_URL } from '../../api/musicApi';
 import type { ArtistProfile } from '../../types/music';
 import { MixingBadge } from '../AutoMix/AutoMixToggle';
 import { Cover } from '../common/Cover';
+import { OutputMenu } from './OutputMenu';
 import { useConfirm } from '../common/ConfirmDialog';
 import { useToast } from '../common/Toast';
 import { downloadTrack, listDownloads, removeDownload } from '../../audio/offline';
@@ -109,6 +111,7 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
   const [lyricsError, setLyricsError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ bytes?: number } | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
+  const [outputOpen, setOutputOpen] = useState(false);
   const [artistProfile, setArtistProfile] = useState<ArtistProfile | null>(null);
   const ask = useConfirm();
   const toast = useToast();
@@ -429,6 +432,11 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
                 icon={<ListMusic size={18} />}
                 label="File"
               />
+              <ActionButton
+                onClick={() => setOutputOpen(true)}
+                icon={<Speaker size={18} />}
+                label="Sortie"
+              />
             </div>
           </div>
         </div>
@@ -525,6 +533,7 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
           </div>
         </div>
       )}
+      <OutputMenu open={outputOpen} onClose={() => setOutputOpen(false)} />
     </div>
   );
 }

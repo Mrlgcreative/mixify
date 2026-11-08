@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Speaker, Volume2, VolumeX } from 'lucide-react';
 
 import { Cover } from '../common/Cover';
 import { AutoMixToggle, MixingBadge } from '../AutoMix/AutoMixToggle';
 import { ProgressBar } from './ProgressBar';
 import { Spectrum } from './Spectrum';
 import { NowPlaying } from './NowPlaying';
+import { OutputMenu } from './OutputMenu';
 import { usePlayer } from '../../store/playerStore';
 import { formatTime } from '../../utils/format';
 
@@ -43,6 +44,7 @@ export function Player({ onOpenArtist, compact = false }: PlayerProps) {
 
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
   const [fullPlayerOpen, setFullPlayerOpen] = useState(false);
+  const [outputOpen, setOutputOpen] = useState(false);
 
   // Le mini-lecteur n'apparaît qu'une fois un titre lancé.
   if (!currentTrack) return null;
@@ -162,6 +164,14 @@ export function Player({ onOpenArtist, compact = false }: PlayerProps) {
         >
           <ListMusic size={18} />
         </button>
+        <button
+          type="button"
+          onClick={() => setOutputOpen(true)}
+          aria-label="Choisir la sortie audio"
+          className="transition text-muted hover:text-white"
+        >
+          <Speaker size={18} />
+        </button>
       </div>
 
       {/* Auto-Mix, analyseur, volume, file d'attente */}
@@ -194,6 +204,14 @@ export function Player({ onOpenArtist, compact = false }: PlayerProps) {
         >
           <ListMusic size={18} />
         </button>
+        <button
+          type="button"
+          onClick={() => setOutputOpen(true)}
+          aria-label="Choisir la sortie audio"
+          className="transition text-muted hover:text-white"
+        >
+          <Speaker size={18} />
+        </button>
       </div>
 
       {notice && (
@@ -211,6 +229,7 @@ export function Player({ onOpenArtist, compact = false }: PlayerProps) {
         onClose={() => setFullPlayerOpen(false)}
         onOpenArtist={onOpenArtist}
       />
+      <OutputMenu open={outputOpen} onClose={() => setOutputOpen(false)} />
     </>
   );
 }

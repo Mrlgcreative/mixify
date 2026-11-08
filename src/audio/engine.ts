@@ -125,6 +125,14 @@ export class AudioEngine {
 
   private volume = 0.8;
   private muted = false;
+  // Sortie mémorisée à la première création du contexte (voir output.ts).
+  private sinkId: string | null = (() => {
+    try {
+      return localStorage.getItem("mixify.outputDeviceId");
+    } catch {
+      return null;
+    }
+  })();
   private mode: TransitionMode = 'off';
   private crossfadeSeconds = 8;
   private mixing = false;
@@ -179,6 +187,14 @@ export class AudioEngine {
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(ctx.destination);
+    if (this.sinkId) {
+      const setSinkId = (ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }).setSinkId;
+      if (typeof setSinkId === "function") {
+        void setSinkId.call(ctx, this.sinkId === "default" ? "" : this.sinkId).catch(() => {
+          /* sortie mémorisée indisponible : la sortie par défaut prend le relais */
+        });
+      }
+    }
 
     for (let i = 0; i < 2; i++) {
       const el = new Audio();
@@ -326,6 +342,19 @@ export class AudioEngine {
     }
     this.disarm(true);
     this.anchorClock();
+  }
+
+  /** Choix de la sortie audio (casque Bluetooth, haut-parleurs…) via AudioContext. */
+  async setOutput(deviceId: string | null): Promise<void> {
+    this.sinkId = deviceId;
+    if (!this.ctx) return; // appliquée à la création du contexte
+    const ctx = this.ctx as AudioContext & {
+      setSinkId?: (sinkId: string) => Promise<void>;
+    };
+    if (typeof ctx.setSinkId !== "function") {
+      throw new Error("Ce navigateur ne permet pas de choisir la sortie audio.");
+    }
+    await ctx.setSinkId(deviceId === "default" ? "" : deviceId ?? "");
   }
 
   setVolume(value: number): void {
