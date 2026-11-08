@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Loader2, QrCode, X } from 'lucide-react';
 
 import { pairingLoginPollRequest, pairingLoginStartRequest } from '../../api/musicApi';
 import { useAuthStore } from '../../store/authStore';
-
-const POLL_MS = 2000;
+import { useRealtime } from '../Realtime/useRealtime';
 
 /** Connexion style Spotify : modal flouté, le QR est approuvé depuis l'app mobile connectée. */
 export function QrLogin({ onClose }: { onClose: () => void }) {
@@ -15,7 +14,6 @@ export function QrLogin({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
-  const timerRef = useRef<number | null>(null);
 
   const generate = useCallback(async () => {
     setBusy(true);
@@ -36,27 +34,22 @@ export function QrLogin({ onClose }: { onClose: () => void }) {
     void generate();
   }, [generate]);
 
-  // Interrogation : dès que le téléphone approuve, la session arrive ici.
-  useEffect(() => {
-    if (!started || expired) return;
-    const tick = async () => {
-      try {
-        const result = await pairingLoginPollRequest(started.pollToken);
-        if (result.status === 'confirmed') {
-          applySession(result.token, result.user);
-        } else if (result.status === 'expired') {
-          setExpired(true);
-        }
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Vérification impossible.');
+  // Temps réel : le serveur retient la requête et rend la main à l'approbation.
+  useRealtime(
+    ['login'],
+    (event) => {
+      if (event.data.login === 'confirmed' && started) {
+        void pairingLoginPollRequest(started.pollToken)
+          .then((result) => {
+            if (result.status === 'confirmed') applySession(result.token, result.user);
+          })
+          .catch(() => undefined);
+      } else if (event.data.login === 'expired') {
+        setExpired(true);
       }
-    };
-    void tick();
-    timerRef.current = window.setInterval(() => void tick(), POLL_MS);
-    return () => {
-      if (timerRef.current !== null) window.clearInterval(timerRef.current);
-    };
-  }, [started, expired, applySession]);
+    },
+    { pollToken: started?.pollToken ?? '' },
+  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

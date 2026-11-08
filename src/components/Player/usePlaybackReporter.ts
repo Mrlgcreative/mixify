@@ -8,8 +8,8 @@ import {
   type PlaybackSession,
 } from '../../api/musicApi';
 import { usePlayer } from '../../store/playerStore';
+import { useRealtime } from '../Realtime/useRealtime';
 
-const POLL_MS = 2500;
 const REPORT_MS = 5000;
 
 /**
@@ -20,25 +20,27 @@ export function usePlaybackSync() {
   const [session, setSession] = useState<PlaybackSession | null>(null);
   const lastCommandAt = useRef(0);
 
+  // Session initiale immédiate, le canal temps réel prend le relais.
   useEffect(() => {
     let stopped = false;
-    const poll = async () => {
-      if (stopped) return;
-      try {
-        const { session: fresh } = await playbackSessionRequest();
-        if (stopped) return;
-        setSession(fresh);
-      } catch {
-        /* offline : on réessaie au prochain poll */
-      }
-    };
-    void poll();
-    const timer = window.setInterval(() => void poll(), POLL_MS);
+    void playbackSessionRequest()
+      .then(({ session: fresh }) => {
+        if (!stopped) setSession(fresh);
+      })
+      .catch(() => undefined);
     return () => {
       stopped = true;
-      window.clearInterval(timer);
     };
   }, []);
+
+  useRealtime(['playback'], (event) => {
+    const playback = event.data.playback as PlaybackSession | null;
+    setSession(
+      playback && playback.updatedAt && Date.now() - Date.parse(playback.updatedAt) < 30_000
+        ? playback
+        : null,
+    );
+  });
 
   // Exécution des commandes distantes (seule la sortie joue de fait).
   useEffect(() => {

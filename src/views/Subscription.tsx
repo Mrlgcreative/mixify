@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import { useToast } from '../components/common/Toast';
+import { useRealtime } from '../components/Realtime/useRealtime';
 import { useSubscriptionStore } from '../store/subscriptionStore';
 import type { SubscriptionPlanId } from '../types/subscription';
 
@@ -57,13 +58,11 @@ export function Subscription() {
     void load();
   }, [load]);
 
-  // Pendant un dépôt, on relit le statut toutes les 3 s.
+  // Pendant un dépôt, le statut arrive en temps réel (à la validation).
   const pendingId = pending?.id;
-  useEffect(() => {
-    if (!pendingId) return;
-    const timer = setInterval(() => void poll(pendingId), 3000);
-    return () => clearInterval(timer);
-  }, [pendingId, poll]);
+  useRealtime(['subscription'], () => {
+    if (pendingId) void poll(pendingId);
+  }, { orderId: pendingId ?? '', enabled: Boolean(pendingId) });
 
   useEffect(() => {
     if (!wasActive.current && entitlement.active) {

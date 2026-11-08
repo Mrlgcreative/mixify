@@ -1290,6 +1290,26 @@ export function playbackSessionRequest(): Promise<{ session: PlaybackSession | n
   return request<{ session: PlaybackSession | null }>('/api/playback');
 }
 
+// -------------------------------------------------- temps réel (long-poll)
+
+export type RealtimeChannels = Array<'playback' | 'login' | 'notifications' | 'subscription'>;
+
+export interface RealtimeEvent {
+  changed: string[];
+  data: Record<string, unknown>;
+}
+
+/** Attend qu'un canal change (25 s côté serveur), puis rend la main. */
+export async function realtimeWaitRequest(
+  channels: RealtimeChannels,
+  extra: { pollToken?: string; orderId?: string } = {},
+): Promise<RealtimeEvent> {
+  const query = new URLSearchParams({ channels: channels.join(',') });
+  if (extra.pollToken) query.set('pollToken', extra.pollToken);
+  if (extra.orderId) query.set('orderId', extra.orderId);
+  return request<RealtimeEvent>(`/api/realtime?${query.toString()}`);
+}
+
 export function playbackCommandRequest(command: {
   action: PlaybackCommand['action'];
   by: 'web' | 'mobile';
