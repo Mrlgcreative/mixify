@@ -98,7 +98,6 @@ export function usePlaybackSync() {
         position,
         duration,
         playing,
-        output: 'web',
         device: 'web',
         updatedAt: new Date().toISOString(),
       }).catch(() => undefined);

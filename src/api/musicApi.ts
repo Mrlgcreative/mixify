@@ -1279,7 +1279,9 @@ export interface PlaybackSession {
   updatedAt: string;
 }
 
-export function playbackReportRequest(session: Omit<PlaybackSession, 'command'>): Promise<{ ok: true }> {
+export function playbackReportRequest(
+  session: Omit<PlaybackSession, 'command' | 'output'> & { output?: string },
+): Promise<{ ok: true }> {
   return request<{ ok: true }>('/api/playback/report', {
     method: 'POST',
     body: JSON.stringify(session),
