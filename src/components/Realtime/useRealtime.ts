@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { realtimeWaitRequest, type RealtimeChannels } from '../api/musicApi';
+import { realtimeWaitRequest, type RealtimeChannels } from '../../api/musicApi';
 
 export interface RealtimeEvent {
   changed: string[];
