@@ -1,4 +1,4 @@
-import { Blend, Heart, Home, Library, QrCode, Search, Mic2, BarChart3, Crown } from 'lucide-react';
+import { Blend, Heart, Home, Library, Search, Mic2, BarChart3, Crown } from 'lucide-react';
 
 import { AuthPanel } from '../Auth/AuthPanel';
 import { Logo } from '../Logo/Logo';
@@ -23,7 +23,6 @@ const NAV_ITEMS: Array<{ view: ViewName; label: string; icon: typeof Home }> = [
   { view: 'charts', label: 'Classement', icon: BarChart3 },
   { view: 'library', label: 'Bibliothèque', icon: Library },
   { view: 'mix', label: 'Mix', icon: Blend },
-  { view: 'pairing', label: 'Apparer', icon: QrCode },
   { view: 'subscription', label: 'Premium', icon: Crown },
 ];
 

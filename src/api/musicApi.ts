@@ -1241,6 +1241,30 @@ export function pairingRevokeRequest(id: string): Promise<{ message: string }> {
   });
 }
 
+// -------------------------------------------------- connexion par QR (Spotify)
+
+/** Le web non connecté demande un QR : à approuver depuis l'app mobile connectée. */
+export function pairingLoginStartRequest(): Promise<{
+  code: string;
+  pollToken: string;
+  qr: string;
+  expiresAt: string | null;
+}> {
+  return request('/api/pairing/login/start', { method: 'POST' });
+}
+
+export type PairingLoginPoll =
+  | { status: 'pending' }
+  | { status: 'expired' }
+  | { status: 'confirmed'; token: string; user: AuthUser };
+
+export function pairingLoginPollRequest(pollToken: string): Promise<PairingLoginPoll> {
+  return request<PairingLoginPoll>('/api/pairing/login/poll', {
+    method: 'POST',
+    body: JSON.stringify({ pollToken }),
+  });
+}
+
 // ---------------------------------------------------------- notifications
 
 export interface AppNotification {

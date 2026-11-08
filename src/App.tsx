@@ -15,7 +15,6 @@ import { QueuePanel } from './components/Queue/QueuePanel';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { Home } from './views/Home';
 import { MixView } from './views/MixView';
-import { PairingView } from './views/Pairing';
 import { Admin } from './views/Admin';
 import { ArtistStudio } from './views/ArtistStudio';
 import { LibraryView, PlaylistDetail } from './views/Library';
@@ -331,11 +330,6 @@ export default function App() {
                 {view === 'charts' && <ChartsView />}
                 {view === 'library' && <LibraryView onSelect={openPlaylist} />}
                 {view === 'mix' && <MixView />}
-                {view === 'pairing' && (
-                  <div className="px-4 py-6 md:px-6">
-                    <PairingView />
-                  </div>
-                )}
                 {view === 'artist' && <ArtistStudio />}
                 {view === 'admin' && <Admin />}
                 {view === 'subscription' && <Subscription />}

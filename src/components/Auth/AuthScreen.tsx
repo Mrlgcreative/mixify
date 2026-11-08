@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { Headphones, Loader2, Mic2 } from 'lucide-react';
+import { Headphones, Loader2, Mic2, QrCode } from 'lucide-react';
 
 import { verifyEmailResendRequest } from '../../api/musicApi';
 import { useAuthStore } from '../../store/authStore';
 import { Logo } from '../Logo/Logo';
 import { ArtistRegister } from './ArtistRegister';
 import { Divider, GoogleButton } from './GoogleButton';
+import { QrLogin } from './QrLogin';
 import { UserRegister } from './UserRegister';
 import { EMAIL_PATTERN } from './authValidation';
 import { inputClass, labelClass } from './authStyles';
@@ -144,6 +145,7 @@ function PortalButton({
 
 function LoginForm({ artist = false }: { artist?: boolean }) {
   const [step, setStep] = useState<0 | 1>(0);
+  const [showQr, setShowQr] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -193,7 +195,18 @@ function LoginForm({ artist = false }: { artist?: boolean }) {
           : 'Connecte-toi pour retrouver ton catalogue et tes mix.'}
       </p>
 
-      {step === 0 ? (
+      {showQr ? (
+        <>
+          <QrLogin />
+          <button
+            type="button"
+            onClick={() => setShowQr(false)}
+            className="mt-4 w-full text-center text-xs font-semibold text-primary transition hover:text-white"
+          >
+            ← Revenir à la connexion par email
+          </button>
+        </>
+      ) : step === 0 ? (
         <>
           {!artist && (
             <>
@@ -201,6 +214,15 @@ function LoginForm({ artist = false }: { artist?: boolean }) {
               <Divider />
             </>
           )}
+          <button
+            type="button"
+            onClick={() => setShowQr(true)}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-line bg-elevated px-4 py-3 text-sm font-bold text-white transition hover:border-primary/60"
+          >
+            <QrCode size={16} className="text-primary" />
+            Se connecter avec mon téléphone
+          </button>
+          <Divider />
 
           <form onSubmit={submit} className="mt-4 flex flex-col gap-3" noValidate>
             <label className={labelClass}>

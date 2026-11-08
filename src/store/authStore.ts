@@ -24,6 +24,8 @@ interface AuthStore {
     verification?: Record<string, unknown>;
   }) => Promise<void>;
   logout: () => void;
+  /** Installe une session déjà validée (connexion par QR approuvée sur mobile). */
+  applySession: (token: string, user: AuthUser) => void;
   /** Remplace l'utilisateur courant après une mise à jour du profil. */
   setUser: (user: AuthUser) => void;
   clearError: () => void;
@@ -133,6 +135,12 @@ export const useAuthStore = create<AuthStore>((set) => ({
     setToken(null);
     writeCachedUser(null);
     set({ user: null, error: null, unverifiedEmail: null });
+  },
+
+  applySession(token, user) {
+    setToken(token);
+    writeCachedUser(user);
+    set({ user, error: null, unverifiedEmail: null });
   },
 
   setUser(user) {
