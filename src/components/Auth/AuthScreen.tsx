@@ -195,18 +195,7 @@ function LoginForm({ artist = false }: { artist?: boolean }) {
           : 'Connecte-toi pour retrouver ton catalogue et tes mix.'}
       </p>
 
-      {showQr ? (
-        <>
-          <QrLogin />
-          <button
-            type="button"
-            onClick={() => setShowQr(false)}
-            className="mt-4 w-full text-center text-xs font-semibold text-primary transition hover:text-white"
-          >
-            ← Revenir à la connexion par email
-          </button>
-        </>
-      ) : step === 0 ? (
+      {step === 0 ? (
         <>
           {!artist && (
             <>
@@ -320,6 +309,7 @@ function LoginForm({ artist = false }: { artist?: boolean }) {
           </button>
         </form>
       )}
+      {showQr && <QrLogin onClose={() => setShowQr(false)} />}
     </>
   );
 }
