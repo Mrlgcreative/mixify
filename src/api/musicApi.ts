@@ -1241,6 +1241,28 @@ export function pairingRevokeRequest(id: string): Promise<{ message: string }> {
   });
 }
 
+// -------------------------------------------------- session de lecture partagée
+
+export interface PlaybackSession {
+  trackId: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  coverUrl: string | null;
+  position: number;
+  duration: number;
+  playing: boolean;
+  device: string;
+  updatedAt: string;
+}
+
+export function playbackReportRequest(session: PlaybackSession): Promise<{ ok: true }> {
+  return request<{ ok: true }>('/api/playback/report', {
+    method: 'POST',
+    body: JSON.stringify(session),
+  });
+}
+
 // -------------------------------------------------- connexion par QR (Spotify)
 
 /** Le web non connecté demande un QR : à approuver depuis l'app mobile connectée. */

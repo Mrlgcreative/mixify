@@ -7,6 +7,7 @@ import { ProgressBar } from './ProgressBar';
 import { Spectrum } from './Spectrum';
 import { NowPlaying } from './NowPlaying';
 import { OutputMenu } from './OutputMenu';
+import { usePlaybackReporter } from './usePlaybackReporter';
 import { usePlayer } from '../../store/playerStore';
 import { formatTime } from '../../utils/format';
 
@@ -19,6 +20,7 @@ interface PlayerProps {
 
 /** Barre de lecture fixe en bas de l'application. */
 export function Player({ onOpenArtist, compact = false }: PlayerProps) {
+  usePlaybackReporter();
   const currentTrack = usePlayer((s) => s.currentTrack);
   const isPlaying = usePlayer((s) => s.isPlaying);
   const position = usePlayer((s) => s.position);
