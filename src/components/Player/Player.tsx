@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Speaker, Volume2, VolumeX } from 'lucide-react';
+import { ListMusic, MonitorSmartphone, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Speaker, Volume2, VolumeX } from 'lucide-react';
 
 import { Cover } from '../common/Cover';
 import { AutoMixToggle, MixingBadge } from '../AutoMix/AutoMixToggle';
@@ -7,7 +7,7 @@ import { ProgressBar } from './ProgressBar';
 import { Spectrum } from './Spectrum';
 import { NowPlaying } from './NowPlaying';
 import { OutputMenu } from './OutputMenu';
-import { usePlaybackReporter } from './usePlaybackReporter';
+import { usePlaybackSync } from './usePlaybackReporter';
 import { usePlayer } from '../../store/playerStore';
 import { formatTime } from '../../utils/format';
 
@@ -20,7 +20,7 @@ interface PlayerProps {
 
 /** Barre de lecture fixe en bas de l'application. */
 export function Player({ onOpenArtist, compact = false }: PlayerProps) {
-  usePlaybackReporter();
+  const { session: playbackSession, switchOutput } = usePlaybackSync();
   const currentTrack = usePlayer((s) => s.currentTrack);
   const isPlaying = usePlayer((s) => s.isPlaying);
   const position = usePlayer((s) => s.position);
@@ -178,6 +178,19 @@ export function Player({ onOpenArtist, compact = false }: PlayerProps) {
 
       {/* Auto-Mix, analyseur, volume, file d'attente */}
       <div className="hidden flex-1 items-center justify-end gap-4 md:flex">
+        {playbackSession && (
+          <button
+            type="button"
+            onClick={() =>
+              void switchOutput(playbackSession.output === 'web' ? 'mobile' : 'web')
+            }
+            className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[11px] font-semibold text-muted transition hover:text-white"
+            title="Choisir l'appareil qui fait le son"
+          >
+            <MonitorSmartphone size={13} className="text-primary" />
+            {playbackSession.output === 'web' ? 'Sortie : ce navigateur' : 'Sortie : le mobile'}
+          </button>
+        )}
         <AutoMixToggle />
         <Spectrum />
         <div className="flex items-center gap-2">

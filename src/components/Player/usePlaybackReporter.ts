@@ -1,35 +1,105 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { playbackReportRequest } from '../../api/musicApi';
+import {
+  getTrackById,
+  playbackCommandRequest,
+  playbackReportRequest,
+  playbackSessionRequest,
+  type PlaybackSession,
+} from '../../api/musicApi';
 import { usePlayer } from '../../store/playerStore';
 
+const POLL_MS = 2500;
 const REPORT_MS = 5000;
 
-/** Signale la lecture courante au backend : l'autre appareil (mobile) voit le même titre. */
-export function usePlaybackReporter() {
-  const currentTrack = usePlayer((s) => s.currentTrack);
-  const isPlaying = usePlayer((s) => s.isPlaying);
+/**
+ * Lecture partagée web ↔ mobile : cette page joue quand elle est la sortie,
+ * exécute les commandes de l'autre appareil, et expose la sortie choisie.
+ */
+export function usePlaybackSync() {
+  const [session, setSession] = useState<PlaybackSession | null>(null);
+  const lastCommandAt = useRef(0);
 
   useEffect(() => {
-    if (!currentTrack) return;
+    let stopped = false;
+    const poll = async () => {
+      if (stopped) return;
+      try {
+        const { session: fresh } = await playbackSessionRequest();
+        if (stopped) return;
+        setSession(fresh);
+      } catch {
+        /* offline : on réessaie au prochain poll */
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Exécution des commandes distantes (seule la sortie joue de fait).
+  useEffect(() => {
+    if (!session || session.output !== 'web') return;
+    const store = usePlayer.getState();
+    const command = session.command;
+    const commandNew = command && command.by !== 'web' && Date.parse(command.at) > lastCommandAt.current;
+    if (commandNew) {
+      lastCommandAt.current = Date.parse(command.at);
+      if (command.action === 'play' && !store.isPlaying) void store.toggle();
+      else if (command.action === 'pause' && store.isPlaying) void store.toggle();
+      else if (command.action === 'next') void store.next(true);
+      else if (command.action === 'previous') void store.previous();
+      else if (command.action === 'seek' && typeof command.position === 'number') store.seek(command.position);
+    }
+    // Le titre courait avant sur le mobile : il reprend ici, au même point.
+    if (session.playing && store.currentTrack?.id !== session.trackId) {
+      void (async () => {
+        try {
+          const track = await getTrackById(session.trackId);
+          await usePlayer.getState().playTrack(track);
+          if (session.position > 1) usePlayer.getState().seek(session.position);
+        } catch {
+          /* le titre a pu être retiré : la prochaine commande le corrigera */
+        }
+      })();
+    } else if (session.playing && !store.isPlaying && store.currentTrack?.id === session.trackId) {
+      void store.toggle();
+    }
+  }, [session]);
+
+  // La sortie a basculé sur le mobile : ce navigateur ne doit plus faire de bruit.
+  useEffect(() => {
+    if (session?.output !== 'mobile') return;
+    const store = usePlayer.getState();
+    if (store.isPlaying) void store.toggle();
+  }, [session?.output]);
+
+  // Battement : seule la sortie écrit la progression.
+  const currentTrack = usePlayer((s) => s.currentTrack);
+  const isPlaying = usePlayer((s) => s.isPlaying);
+  useEffect(() => {
+    if (!currentTrack || (session && session.output !== 'web')) return;
     let stopped = false;
     const report = () => {
       if (stopped) return;
-      const { position, duration } = usePlayer.getState();
+      const { position, duration, isPlaying: playing, currentTrack: track } = usePlayer.getState();
+      if (!track) return;
       void playbackReportRequest({
-        trackId: currentTrack.id,
-        title: currentTrack.title,
-        artist: currentTrack.artist.name,
-        album: currentTrack.album?.title ?? null,
-        coverUrl: currentTrack.album?.coverUrl ?? currentTrack.coverUrl ?? null,
-        position: latest.current.position,
-        duration: latest.current.duration,
-        playing: isPlaying,
+        trackId: track.id,
+        title: track.title,
+        artist: track.artist.name,
+        album: track.album?.title ?? null,
+        coverUrl: track.album?.coverUrl ?? track.coverUrl ?? null,
+        position,
+        duration,
+        playing,
+        output: 'web',
         device: 'web',
         updatedAt: new Date().toISOString(),
-      }).catch(() => {
-        /* offline : la session expirera toute seule côté serveur */
-      });
+      }).catch(() => undefined);
     };
     report();
     const timer = window.setInterval(report, REPORT_MS);
@@ -37,5 +107,18 @@ export function usePlaybackReporter() {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [currentTrack, isPlaying]);
+  }, [currentTrack, session?.output]);
+
+  const switchOutput = useCallback(async (target: 'web' | 'mobile') => {
+    await playbackCommandRequest({ action: 'setOutput', by: 'web', target });
+  }, []);
+
+  const sendCommand = useCallback(
+    async (command: Parameters<typeof playbackCommandRequest>[0]) => {
+      await playbackCommandRequest(command);
+    },
+    [],
+  );
+
+  return { session, switchOutput, sendCommand };
 }

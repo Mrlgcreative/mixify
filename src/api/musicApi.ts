@@ -1256,11 +1256,59 @@ export interface PlaybackSession {
   updatedAt: string;
 }
 
-export function playbackReportRequest(session: PlaybackSession): Promise<{ ok: true }> {
+export interface PlaybackCommand {
+  action: 'play' | 'pause' | 'next' | 'previous' | 'seek' | 'setOutput';
+  by: string;
+  at: string;
+  target: string | null;
+  position: number | null;
+}
+
+export interface PlaybackSession {
+  trackId: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  coverUrl: string | null;
+  position: number;
+  duration: number;
+  playing: boolean;
+  output: string;
+  device: string;
+  command: PlaybackCommand | null;
+  updatedAt: string;
+}
+
+export function playbackReportRequest(session: Omit<PlaybackSession, 'command'>): Promise<{ ok: true }> {
   return request<{ ok: true }>('/api/playback/report', {
     method: 'POST',
     body: JSON.stringify(session),
   });
+}
+
+export function playbackSessionRequest(): Promise<{ session: PlaybackSession | null }> {
+  return request<{ session: PlaybackSession | null }>('/api/playback');
+}
+
+export function playbackCommandRequest(command: {
+  action: PlaybackCommand['action'];
+  by: 'web' | 'mobile';
+  target?: 'web' | 'mobile';
+  position?: number;
+}): Promise<{ ok: true }> {
+  return request<{ ok: true }>('/api/playback', {
+    method: 'PUT',
+    body: JSON.stringify(command),
+  });
+}
+
+/** Détail d'un morceau par id (reprise de lecture depuis l'autre appareil). */
+export async function getTrackById(id: string): Promise<Track> {
+  const { track: raw } = await request<{ track: ApiTrack }>(
+    `/api/tracks/${encodeURIComponent(id)}`,
+  );
+  if (!raw) throw new Error('Ce morceau est introuvable.');
+  return toTrack(raw);
 }
 
 // -------------------------------------------------- connexion par QR (Spotify)
