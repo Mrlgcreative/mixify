@@ -8,8 +8,10 @@ export interface RealtimeEvent {
 }
 
 const RETRY_MS = 1500;
-const REALTIME_URL =
-  import.meta.env.VITE_REALTIME_URL ?? 'wss://realtime.fly.dev';
+const WS_RETRY_MS = 15_000;
+// Pas de VITE_REALTIME_URL explicite : long-poll Vercel uniquement.
+// (Le Fly expose IPv6 seulement : injoignable, on ne tente plus le WS.)
+const REALTIME_URL = import.meta.env.VITE_REALTIME_URL ?? "";
 
 /**
  * Canal temps réel : WebSocket (Fly) en principal, long-poll en plan B.
@@ -32,6 +34,8 @@ export function useRealtime(
     let retry: number | null = null;
     let socket: WebSocket | null = null;
     let wsOpen = false;
+    let wsFailures = 0;
+    let noMoreWs = false;
 
     const fallbackLoop = async () => {
       if (stopped || wsOpen) return;
@@ -51,7 +55,11 @@ export function useRealtime(
     };
 
     const connect = () => {
-      if (stopped) return;
+      if (stopped || noMoreWs) return;
+      if (!REALTIME_URL) {
+        void fallbackLoop();
+        return;
+      }
       const url = new URL(REALTIME_URL);
       const token = getToken();
       if (token) url.searchParams.set('token', token);
@@ -98,9 +106,11 @@ export function useRealtime(
       socket.onclose = socket.onerror = () => {
         wsOpen = false;
         if (stopped) return;
+        wsFailures += 1;
+        if (wsFailures >= 3) noMoreWs = true; // réseau/DNS ne passe pas : long-poll seulement
         // Le serveur Fly reboot ou ne répond pas : repli long-poll.
         void fallbackLoop();
-        retry = window.setTimeout(connect, RETRY_MS);
+        retry = window.setTimeout(connect, wsFailures >= 3 ? WS_RETRY_MS : RETRY_MS);
       };
     };
 
