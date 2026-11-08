@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-import { playbackReportRequest } from '../api/musicApi';
-import { usePlayer } from '../store/playerStore';
+import { playbackReportRequest } from '../../api/musicApi';
+import { usePlayer } from '../../store/playerStore';
 
 const REPORT_MS = 5000;
 
