@@ -12,6 +12,7 @@ import type {
   Mix,
   Playlist,
   SearchResults,
+  Story,
   Track,
 } from '../types/music';
 
@@ -76,6 +77,11 @@ export function useHomeFeed(): AsyncState<HomeFeed> {
 /** Mixes personnalisés générés côté serveur (anonymes = tendance). */
 export function useMixes(): AsyncState<Mix[]> {
   return useAsync(() => api.getMixes(), []);
+}
+
+/** Stories actives des artistes (24 h). */
+export function useStories(): AsyncState<Story[]> {
+  return useAsync(() => api.getStories(), []);
 }
 
 /** Recherche (déclenchée par `query`). */

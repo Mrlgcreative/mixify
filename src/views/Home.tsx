@@ -7,6 +7,7 @@ import { ErrorState } from '../components/common/ErrorState';
 import { MediaCard } from '../components/common/MediaCard';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useHistory, useHomeFeed, useMixes } from '../hooks/useMusicApi';
+import { StoriesBar } from '../components/Stories/StoriesBar';
 import { usePlayer } from '../store/playerStore';
 import { useAuthStore } from '../store/authStore';
 import { isAlbum, isArtist, isPlaylist, isTrack } from '../utils/guards';
@@ -260,6 +261,8 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
         {greeting}
         {greeting && user?.name ? `, ${user.name.split(' ')[0]}` : ''}
       </h2>
+
+      <StoriesBar />
 
       {shortcuts.length > 0 && (
         <section className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3">

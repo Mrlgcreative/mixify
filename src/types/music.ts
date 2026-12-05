@@ -220,6 +220,19 @@ export interface ProfileFollows {
   myArtist: ArtistProfile | null;
 }
 
+/** Story d'artiste : une image + un extrait de morceau, visible 24 h. */
+export interface Story {
+  id: string;
+  artistId: string;
+  artistName: string;
+  artistImage?: string;
+  imageUrl: string;
+  caption?: string;
+  createdAt: string;
+  expiresAt: string;
+  track?: Track;
+}
+
 export type RepeatMode = 'off' | 'all' | 'one';
 
 /** Mode de transition entre titres, calqué sur les réglages d'Apple Music. */

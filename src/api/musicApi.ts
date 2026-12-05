@@ -20,6 +20,7 @@ import type {
   ProfileFollows,
   SearchResults,
   Shelf,
+  Story,
   Track,
   TrackInput,
 } from '../types/music';
@@ -522,6 +523,10 @@ export interface MusicApi {
     onStage?: (stage: PublishStage) => void,
     onProgress?: (percent: number) => void,
   ): Promise<Track>;
+  /** Stories actives (moins de 24 h), la plus récente d'abord. */
+  getStories(): Promise<Story[]>;
+  publishStory(input: { imageUrl: string; trackId: string; caption?: string }): Promise<void>;
+  deleteStory(id: string): Promise<void>;
   /** Profil artiste + catalogue du compte connecté (null s'il n'y a pas encore de profil). */
   getMyArtist(): Promise<ArtistDashboard | null>;
   /** Vue d'ensemble des écoutes du catalogue (null s'il n'y a pas encore de profil). */
@@ -883,6 +888,52 @@ class MixifyApi implements MusicApi {
       }),
     });
     return user;
+  }
+
+  async getStories(): Promise<Story[]> {
+    const { stories } = await request<{
+      stories: Array<{
+        id: string;
+        artist_id: string;
+        artist_name: string;
+        artist_image?: string | null;
+        image_url: string;
+        caption?: string | null;
+        created_at: string;
+        expires_at: string;
+        track: ApiTrack | null;
+      }>;
+    }>('/api/stories');
+    return (stories ?? []).map((story) => ({
+      id: story.id,
+      artistId: story.artist_id,
+      artistName: story.artist_name,
+      artistImage: story.artist_image ?? undefined,
+      imageUrl: story.image_url,
+      caption: story.caption ?? undefined,
+      createdAt: story.created_at,
+      expiresAt: story.expires_at,
+      track: story.track ? toTrack(story.track) : undefined,
+    }));
+  }
+
+  async publishStory(input: {
+    imageUrl: string;
+    trackId: string;
+    caption?: string;
+  }): Promise<void> {
+    await request('/api/stories', {
+      method: 'POST',
+      body: JSON.stringify({
+        image_url: input.imageUrl,
+        track_id: input.trackId,
+        caption: input.caption,
+      }),
+    });
+  }
+
+  async deleteStory(id: string): Promise<void> {
+    await request(`/api/stories?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
   async getMyArtist(): Promise<ArtistDashboard | null> {
