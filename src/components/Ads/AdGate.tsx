@@ -14,7 +14,8 @@ interface AdGateProps {
 
 /**
  * Publicité maison : pas de SDK, un panneau qui bloque l'interface 30 s.
- * La musique continue ; le pass Premium ferme la pub immédiatement.
+ * La musique est coupée pendant la pub et reprend à la fermeture
+ * (si elle jouait avant) ; le pass Premium ferme la pub immédiatement.
  */
 export function AdGate({ onSubscribe }: AdGateProps) {
   const trackId = usePlayer((s) => s.currentTrack?.id ?? null);
@@ -24,6 +25,19 @@ export function AdGate({ onSubscribe }: AdGateProps) {
   const [remaining, setRemaining] = useState(AD_SECONDS);
   const seenTrack = useRef<string | null>(null);
   const starts = useRef(0);
+  const wasPlaying = useRef(false);
+
+  // Coupe la musique à l'ouverture, la reprend à la fermeture si elle jouait.
+  useEffect(() => {
+    const state = usePlayer.getState();
+    if (open) {
+      wasPlaying.current = state.isPlaying;
+      if (state.isPlaying) void state.toggle();
+    } else if (wasPlaying.current) {
+      wasPlaying.current = false;
+      void usePlayer.getState().toggle();
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!trackId || trackId === seenTrack.current) return;
