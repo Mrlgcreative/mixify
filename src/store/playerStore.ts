@@ -12,6 +12,11 @@ const mediaSession = typeof navigator !== 'undefined' ? navigator.mediaSession :
 /** Service Android de lecture en arrière-plan (notification + session média). */
 const isNative = Capacitor.isNativePlatform();
 let wakeLock: WakeLockSentinel | null = null;
+/**
+ * Numéro de la lecture attendue : incrémenté par pause(). Une lecture encore
+ * en chargement qui se termine après une pause ne doit pas relancer le son.
+ */
+let playGeneration = 0;
 
 function setMediaMetadata(track: Track | null): void {
   const artwork = track ? (track.album?.coverUrl ?? track.coverUrl) : undefined;
@@ -108,6 +113,8 @@ interface PlayerStore extends PlayerState {
 
   playTrack: (track: Track | undefined, context?: Track[]) => Promise<void>;
   toggle: () => Promise<void>;
+  /** Arrête la lecture, même si un chargement est encore en cours. */
+  pause: () => void;
   next: (userInitiated?: boolean) => Promise<void>;
   previous: () => Promise<void>;
   seek: (seconds: number) => void;
@@ -392,6 +399,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     // `playlist.tracks[0]` ou `liked[0]` peut être vide selon l'API : sans
     // ce garde-fou, la lecture d'une liste vide plante sur track.duration.
     if (!track) return;
+    const generation = ++playGeneration;
     const state = get();
     let queue = state.queue;
     let index = state.queue.findIndex((t) => t.id === track.id);
@@ -408,6 +416,11 @@ export const usePlayer = create<PlayerStore>((set, get) => {
 
     set({ queue, currentIndex: index, currentTrack: track });
     await engine.play(track, await resolveStreamUrl(track), 0);
+    // Une pause est survenue pendant le chargement : on ne relance pas.
+    if (generation !== playGeneration) {
+      engine.pause();
+      return;
+    }
     set({ isPlaying: true, position: 0, duration: track.duration });
     setMediaMetadata(track);
     setMediaPlaybackState('playing');
@@ -417,6 +430,15 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     void fetchMixPlan(queue, set, get);
     void prepareNext();
   },
+
+    pause() {
+      // Invalide aussi une lecture encore en chargement.
+      playGeneration++;
+      engine.pause();
+      set({ isPlaying: false });
+      setMediaPlaybackState('paused');
+      void releaseWakeLock();
+    },
 
     async toggle() {
       const { isPlaying, currentTrack } = get();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Music2, X } from 'lucide-react';
 
 import type { Story } from '../../types/music';
@@ -27,13 +27,7 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   const [index, setIndex] = useState(start);
   const [progress, setProgress] = useState(0);
   const playTrack = usePlayer((s) => s.playTrack);
-  const isPlaying = usePlayer((s) => s.isPlaying);
-  const toggle = usePlayer((s) => s.toggle);
-  const playingRef = useRef(false);
-
-  useEffect(() => {
-    playingRef.current = isPlaying;
-  }, [isPlaying]);
+  const pause = usePlayer((s) => s.pause);
 
   const story = stories[index] ?? stories[stories.length - 1];
 
@@ -73,8 +67,9 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
     }, 100);
     return () => {
       window.clearInterval(timer);
-      // Coupe l'extrait en quittant ou en passant à la story suivante.
-      if (track && playingRef.current) void toggle();
+      // Coupe l'extrait en quittant ou en passant à la story suivante,
+      // même si la lecture était encore en train de charger.
+      if (track) pause();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé par story uniquement
   }, [story?.id]);
