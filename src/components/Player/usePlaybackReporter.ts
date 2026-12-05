@@ -48,6 +48,7 @@ export function usePlaybackSync() {
     const store = usePlayer.getState();
     const command = session.command;
     const commandNew = command && command.by !== 'web' && Date.parse(command.at) > lastCommandAt.current;
+    const handoff = commandNew && command.action === 'setOutput' && command.target === 'web';
     if (commandNew) {
       lastCommandAt.current = Date.parse(command.at);
       if (command.action === 'play' && !store.isPlaying) void store.toggle();
@@ -56,8 +57,10 @@ export function usePlaybackSync() {
       else if (command.action === 'previous') void store.previous();
       else if (command.action === 'seek' && typeof command.position === 'number') store.seek(command.position);
     }
-    // Le titre courait avant sur le mobile : il reprend ici, au même point.
-    if (session.playing && store.currentTrack?.id !== session.trackId) {
+    // On ne reprend un titre que sur un transfert explicite (ou si rien n'est
+    // chargé) : un battement en retard ne doit pas ramener le titre précédent
+    // ni annuler une pause.
+    if ((handoff || !store.currentTrack) && session.playing && store.currentTrack?.id !== session.trackId) {
       void (async () => {
         try {
           const track = await getTrackById(session.trackId);
@@ -67,8 +70,6 @@ export function usePlaybackSync() {
           /* le titre a pu être retiré : la prochaine commande le corrigera */
         }
       })();
-    } else if (session.playing && !store.isPlaying && store.currentTrack?.id === session.trackId) {
-      void store.toggle();
     }
   }, [session]);
 
