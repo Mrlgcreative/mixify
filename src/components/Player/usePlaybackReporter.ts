@@ -81,7 +81,6 @@ export function usePlaybackSync() {
 
   // Battement : seule la sortie écrit la progression.
   const currentTrack = usePlayer((s) => s.currentTrack);
-  const isPlaying = usePlayer((s) => s.isPlaying);
   useEffect(() => {
     if (!currentTrack || (session && session.output !== 'web')) return;
     let stopped = false;

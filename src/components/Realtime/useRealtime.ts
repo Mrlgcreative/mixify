@@ -40,11 +40,10 @@ export function useRealtime(
     const fallbackLoop = async () => {
       if (stopped || wsOpen) return;
       try {
-        const event = await realtimeWaitRequest(
-          channels,
-          pollToken ? { pollToken } : undefined,
-          orderId ? { orderId } : undefined,
-        );
+        const event = await realtimeWaitRequest(channels, {
+          ...(pollToken ? { pollToken } : {}),
+          ...(orderId ? { orderId } : {}),
+        });
         if (stopped) return;
         if (event.changed.length > 0) handler.current(event);
         void fallbackLoop();

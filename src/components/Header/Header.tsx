@@ -23,6 +23,8 @@ const TITLES: Record<ViewName, string> = {
   charts: 'Classement',
   library: 'Bibliothèque',
   artist: 'Espace artiste',
+  mix: 'Mix',
+  pairing: 'Appairage',
   profile: 'Profil',
   subscription: 'Abonnement',
   admin: 'Administration',
