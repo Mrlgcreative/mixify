@@ -316,15 +316,28 @@ export class AudioEngine {
     const now = ctx.currentTime;
     deck.gain.gain.cancelScheduledValues(now);
     deck.gain.gain.setValueAtTime(1, now);
-    await deck.el.play();
+    await this.safePlay(deck.el);
     this.anchorClock();
   }
 
   async resume(): Promise<void> {
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') await ctx.resume();
-    await this.decks[this.active].el.play();
+    await this.safePlay(this.decks[this.active].el);
     this.anchorClock();
+  }
+
+  /**
+   * play() rejeté en AbortError : un autre chargement a interrompu la demande.
+   * C'est attendu quand on change de titre rapidement, pas une erreur à remonter.
+   */
+  private async safePlay(el: HTMLAudioElement): Promise<void> {
+    try {
+      await el.play();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      throw error;
+    }
   }
 
   pause(): void {
