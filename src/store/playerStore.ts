@@ -17,6 +17,10 @@ let wakeLock: WakeLockSentinel | null = null;
  * en chargement qui se termine après une pause ne doit pas relancer le son.
  */
 let playGeneration = 0;
+/** Vrai entre le début d'un playTrack et son démarrage effectif. */
+let playPending = false;
+/** Faux après une pause : un chargement qui se termine ne doit pas relancer le son. */
+let wantsPlay = true;
 
 function setMediaMetadata(track: Track | null): void {
   const artwork = track ? (track.album?.coverUrl ?? track.coverUrl) : undefined;
@@ -399,6 +403,8 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     // `playlist.tracks[0]` ou `liked[0]` peut être vide selon l'API : sans
     // ce garde-fou, la lecture d'une liste vide plante sur track.duration.
     if (!track) return;
+    playPending = true;
+    wantsPlay = true;
     const generation = ++playGeneration;
     const state = get();
     let queue = state.queue;
@@ -416,8 +422,9 @@ export const usePlayer = create<PlayerStore>((set, get) => {
 
     set({ queue, currentIndex: index, currentTrack: track });
     await engine.play(track, await resolveStreamUrl(track), 0);
-    // Une pause est survenue pendant le chargement : on ne relance pas.
-    if (generation !== playGeneration) {
+    playPending = false;
+    // Lecture remplacée ou pause survenue pendant le chargement : on ne relance pas.
+    if (generation !== playGeneration || !wantsPlay) {
       engine.pause();
       return;
     }
@@ -432,8 +439,9 @@ export const usePlayer = create<PlayerStore>((set, get) => {
   },
 
     pause() {
-      // Invalide aussi une lecture encore en chargement.
-      playGeneration++;
+      // Une lecture encore en chargement ne relancera pas le son.
+      wantsPlay = false;
+      playPending = false;
       engine.pause();
       set({ isPlaying: false });
       setMediaPlaybackState('paused');
@@ -443,12 +451,11 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     async toggle() {
       const { isPlaying, currentTrack } = get();
       if (!currentTrack) return;
-      if (isPlaying) {
-        engine.pause();
-        set({ isPlaying: false });
-        setMediaPlaybackState('paused');
-        void releaseWakeLock();
+      // Pendant un chargement, la pause doit gagner aussi.
+      if (isPlaying || playPending) {
+        get().pause();
       } else {
+        wantsPlay = true;
         await engine.resume();
         set({ isPlaying: true });
         setMediaPlaybackState('playing');
