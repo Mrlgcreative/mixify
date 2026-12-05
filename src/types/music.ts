@@ -230,6 +230,10 @@ export interface Story {
   caption?: string;
   createdAt: string;
   expiresAt: string;
+  /** Nombre de « forces » (likes) reçues. */
+  forceCount: number;
+  /** Vrai si le compte connecté a déjà donné sa force. */
+  forced: boolean;
   track?: Track;
 }
 

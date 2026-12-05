@@ -527,6 +527,8 @@ export interface MusicApi {
   getStories(): Promise<Story[]>;
   publishStory(input: { imageUrl: string; trackId: string; caption?: string }): Promise<void>;
   deleteStory(id: string): Promise<void>;
+  /** Donne ou retire « la force » d'une story ; renvoie l'état à jour. */
+  giveStoryForce(storyId: string): Promise<{ forced: boolean; count: number }>;
   /** Profil artiste + catalogue du compte connecté (null s'il n'y a pas encore de profil). */
   getMyArtist(): Promise<ArtistDashboard | null>;
   /** Vue d'ensemble des écoutes du catalogue (null s'il n'y a pas encore de profil). */
@@ -901,6 +903,8 @@ class MixifyApi implements MusicApi {
         caption?: string | null;
         created_at: string;
         expires_at: string;
+        force_count?: number | null;
+        forced?: boolean | null;
         track: ApiTrack | null;
       }>;
     }>('/api/stories');
@@ -913,6 +917,8 @@ class MixifyApi implements MusicApi {
       caption: story.caption ?? undefined,
       createdAt: story.created_at,
       expiresAt: story.expires_at,
+      forceCount: story.force_count ?? 0,
+      forced: story.forced === true,
       track: story.track ? toTrack(story.track) : undefined,
     }));
   }
@@ -934,6 +940,13 @@ class MixifyApi implements MusicApi {
 
   async deleteStory(id: string): Promise<void> {
     await request(`/api/stories?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async giveStoryForce(storyId: string): Promise<{ forced: boolean; count: number }> {
+    return request('/api/stories/force', {
+      method: 'POST',
+      body: JSON.stringify({ story_id: storyId }),
+    });
   }
 
   async getMyArtist(): Promise<ArtistDashboard | null> {

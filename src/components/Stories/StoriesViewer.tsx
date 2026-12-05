@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Music2, X } from 'lucide-react';
+import { BicepsFlexed, Music2, X } from 'lucide-react';
 
+import { api } from '../../api/musicApi';
 import type { Story } from '../../types/music';
 import { Cover } from '../common/Cover';
+import { useToast } from '../common/Toast';
+import { useAuthStore } from '../../store/authStore';
 import { usePlayer } from '../../store/playerStore';
 
 /** Une story dure 30 s, puis passe à la suivante. */
@@ -26,6 +29,11 @@ interface StoriesViewerProps {
 export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   const [index, setIndex] = useState(start);
   const [progress, setProgress] = useState(0);
+  // État local des forces : évite de recharger les stories après chaque clic.
+  const [forces, setForces] = useState<Record<string, { forced: boolean; count: number }>>({});
+  const [forcing, setForcing] = useState(false);
+  const user = useAuthStore((s) => s.user);
+  const toast = useToast();
   const playTrack = usePlayer((s) => s.playTrack);
   const pause = usePlayer((s) => s.pause);
 
@@ -89,6 +97,24 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
 
   if (!story) return null;
 
+  const force = forces[story.id] ?? { forced: story.forced, count: story.forceCount };
+  const giveForce = async () => {
+    if (forcing) return;
+    if (!user) {
+      toast.info('Connecte-toi pour donner la force.');
+      return;
+    }
+    setForcing(true);
+    try {
+      const result = await api.giveStoryForce(story.id);
+      setForces((prev) => ({ ...prev, [story.id]: result }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Force impossible.');
+    } finally {
+      setForcing(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col bg-black"
@@ -132,12 +158,31 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
 
       <div className="relative flex flex-col gap-2 p-4 pb-6">
         {story.caption && <p className="text-sm font-medium text-white">{story.caption}</p>}
-        {story.track && (
-          <div className="flex max-w-full items-center gap-2 self-start rounded-full bg-black/50 px-3 py-1.5">
-            <Music2 size={14} className="text-primary" />
-            <span className="truncate text-xs text-white">{story.track.title}</span>
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-3">
+          {story.track ? (
+            <div className="flex min-w-0 items-center gap-2 rounded-full bg-black/50 px-3 py-1.5">
+              <Music2 size={14} className="flex-none text-primary" />
+              <span className="truncate text-xs text-white">{story.track.title}</span>
+            </div>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            onClick={() => void giveForce()}
+            disabled={forcing}
+            aria-pressed={force.forced}
+            aria-label={force.forced ? 'Retirer la force' : 'Donner la force à cette story'}
+            className={`flex flex-none items-center gap-1.5 rounded-full border px-3 py-1.5 transition disabled:opacity-60 ${
+              force.forced
+                ? 'border-primary bg-primary text-primary-contrast'
+                : 'border-primary/55 bg-black/45 text-primary hover:bg-black/60'
+            }`}
+          >
+            <BicepsFlexed size={17} strokeWidth={2.4} />
+            <span className="text-[13px] font-bold">{force.count}</span>
+          </button>
+        </div>
       </div>
     </div>
   );
