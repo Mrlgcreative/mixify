@@ -67,7 +67,7 @@ export function MobileNav({ view, onNavigate, compact = false }: MobileNavProps)
         <nav
           aria-label="Navigation principale"
           aria-hidden={compact}
-          className="glass relative flex w-auto min-w-[min(300px,100%)] max-w-[420px] items-center justify-between rounded-full px-1.5 py-1.5"
+          className="glass relative flex max-w-full items-center gap-1 rounded-full p-1.5"
         >
           {items.map((item) => {
             const Icon = item.icon;
@@ -79,22 +79,18 @@ export function MobileNav({ view, onNavigate, compact = false }: MobileNavProps)
                 onClick={() => onNavigate(item.view)}
                 aria-current={active ? 'page' : undefined}
                 tabIndex={compact ? -1 : undefined}
-                className={`group relative z-10 flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-full px-1 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
-                  active ? 'text-primary' : 'text-muted hover:text-white'
+                className={`group relative z-10 flex h-11 items-center justify-center gap-1.5 rounded-full transition-all duration-300 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
+                  active
+                    ? 'min-w-0 flex-1 bg-primary px-4 text-primary-contrast shadow-[0_8px_20px_rgb(var(--primary)/0.35)]'
+                    : 'w-11 flex-none text-muted hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300 ease-out motion-reduce:transition-none ${
-                    active
-                      ? '-translate-y-[22px] scale-150 bg-primary text-primary-contrast shadow-[0_8px_20px_rgb(var(--primary)/0.45)]'
-                      : 'bg-transparent group-hover:-translate-y-0.5 group-hover:bg-white/5'
-                  }`}
-                >
-                  <Icon size={18} />
-                </span>
-                <span className={`leading-none ${active ? 'font-semibold' : 'font-medium'}`}>
-                  {item.label}
-                </span>
+                <Icon size={active ? 18 : 20} className="flex-none" />
+                {active && (
+                  <span className="truncate text-xs font-semibold leading-none">
+                    {item.label}
+                  </span>
+                )}
               </button>
             );
           })}
