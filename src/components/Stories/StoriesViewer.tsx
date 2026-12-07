@@ -63,7 +63,15 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   useEffect(() => {
     if (!story) return;
     const track = story.track;
-    if (track) void playTrack(track);
+    if (track) {
+      // L'extrait démarre à la séquence choisie par l'artiste.
+      void (async () => {
+        await playTrack(track);
+        if (story.excerptStartMs > 0) {
+          usePlayer.getState().seek(story.excerptStartMs / 1000);
+        }
+      })();
+    }
     const started = Date.now();
     const timer = window.setInterval(() => {
       const elapsed = Date.now() - started;

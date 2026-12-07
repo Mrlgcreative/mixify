@@ -525,7 +525,12 @@ export interface MusicApi {
   ): Promise<Track>;
   /** Stories actives (moins de 24 h), la plus récente d'abord. */
   getStories(): Promise<Story[]>;
-  publishStory(input: { imageUrl: string; trackId: string; caption?: string }): Promise<void>;
+  publishStory(input: {
+    imageUrl: string;
+    trackId: string;
+    caption?: string;
+    excerptStartMs?: number;
+  }): Promise<void>;
   deleteStory(id: string): Promise<void>;
   /** Donne ou retire « la force » d'une story ; renvoie l'état à jour. */
   giveStoryForce(storyId: string): Promise<{ forced: boolean; count: number }>;
@@ -901,6 +906,7 @@ class MixifyApi implements MusicApi {
         artist_image?: string | null;
         image_url: string;
         caption?: string | null;
+        excerpt_start_ms?: number | null;
         created_at: string;
         expires_at: string;
         force_count?: number | null;
@@ -917,6 +923,7 @@ class MixifyApi implements MusicApi {
       caption: story.caption ?? undefined,
       createdAt: story.created_at,
       expiresAt: story.expires_at,
+      excerptStartMs: story.excerpt_start_ms ?? 0,
       forceCount: story.force_count ?? 0,
       forced: story.forced === true,
       track: story.track ? toTrack(story.track) : undefined,
@@ -927,6 +934,7 @@ class MixifyApi implements MusicApi {
     imageUrl: string;
     trackId: string;
     caption?: string;
+    excerptStartMs?: number;
   }): Promise<void> {
     await request('/api/stories', {
       method: 'POST',
@@ -934,6 +942,7 @@ class MixifyApi implements MusicApi {
         image_url: input.imageUrl,
         track_id: input.trackId,
         caption: input.caption,
+        excerpt_start_ms: input.excerptStartMs ?? 0,
       }),
     });
   }

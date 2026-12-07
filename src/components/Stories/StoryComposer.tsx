@@ -7,6 +7,11 @@ import { useToast } from '../common/Toast';
 import { Cover } from '../common/Cover';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Durée de l'extrait joué dans une story. */
+const EXCERPT_SECONDS = 30;
+
+const mmss = (value: number) =>
+  `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Composition d'une story : une image, un morceau, une légende. */
@@ -21,11 +26,15 @@ export function StoryComposer({
   const { data: dashboard } = useMyArtist();
   const [imageUrl, setImageUrl] = useState('');
   const [trackId, setTrackId] = useState('');
+  /** Début de l'extrait, en secondes. */
+  const [excerptStart, setExcerptStart] = useState(0);
   const [caption, setCaption] = useState('');
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const tracks = dashboard?.tracks ?? [];
+  const selectedTrack = tracks.find((track) => track.id === trackId);
+  const maxExcerptStart = Math.max(0, (selectedTrack?.duration ?? 0) - EXCERPT_SECONDS);
 
   const pickImage = async (file: File | undefined) => {
     if (!file) return;
@@ -51,7 +60,12 @@ export function StoryComposer({
     if (!imageUrl || !trackId || busy) return;
     setBusy(true);
     try {
-      await api.publishStory({ imageUrl, trackId, caption: caption.trim() || undefined });
+      await api.publishStory({
+        imageUrl,
+        trackId,
+        caption: caption.trim() || undefined,
+        excerptStartMs: Math.round(excerptStart * 1000),
+      });
       toast.success('Story publiée, visible 24 h.');
       onPublished();
     } catch (error) {
@@ -116,7 +130,10 @@ export function StoryComposer({
                 <button
                   key={track.id}
                   type="button"
-                  onClick={() => setTrackId(track.id)}
+                  onClick={() => {
+                    setTrackId(track.id);
+                    setExcerptStart(0);
+                  }}
                   aria-pressed={selected}
                   className={`flex items-center gap-2 rounded-card p-2 text-left transition ${
                     selected ? 'bg-primary/10' : 'hover:bg-white/5'
@@ -134,6 +151,29 @@ export function StoryComposer({
               );
             })}
           </div>
+        )}
+
+        {selectedTrack && (
+          <>
+            <h3 className="mb-2 mt-4 text-sm font-semibold text-white">Séquence de l’extrait</h3>
+            <p className="mb-2 text-xs text-muted">
+              {maxExcerptStart > 0
+                ? `${mmss(excerptStart)} → ${mmss(excerptStart + EXCERPT_SECONDS)} sur ${mmss(selectedTrack.duration)}`
+                : 'Morceau de moins de 30 s : extrait complet'}
+            </p>
+            {maxExcerptStart > 0 && (
+              <input
+                type="range"
+                min={0}
+                max={maxExcerptStart}
+                step={1}
+                value={excerptStart}
+                onChange={(event) => setExcerptStart(Number(event.target.value))}
+                aria-label="Début de l’extrait"
+                className="w-full accent-primary"
+              />
+            )}
+          </>
         )}
 
         <h3 className="mb-2 mt-4 text-sm font-semibold text-white">Légende (optionnel)</h3>
