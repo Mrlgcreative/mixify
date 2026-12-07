@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BicepsFlexed, Music2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BicepsFlexed, Music2, Send, X } from 'lucide-react';
 
 import { api } from '../../api/musicApi';
-import type { Story } from '../../types/music';
+import type { Story, StoryComment } from '../../types/music';
 import { Cover } from '../common/Cover';
 import { useToast } from '../common/Toast';
 import { useAuthStore } from '../../store/authStore';
@@ -32,6 +32,12 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   // État local des forces : évite de recharger les stories après chaque clic.
   const [forces, setForces] = useState<Record<string, { forced: boolean; count: number }>>({});
   const [forcing, setForcing] = useState(false);
+  const [comments, setComments] = useState<StoryComment[]>([]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  // La saisie met la story en pause : on ne perd pas son commentaire.
+  const typingRef = useRef(false);
+  const commentsRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((s) => s.user);
   const toast = useToast();
   const playTrack = usePlayer((s) => s.playTrack);
@@ -41,11 +47,13 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
 
   const advance = () => {
     setProgress(0);
+    setDraft('');
     if (index + 1 < stories.length) setIndex(index + 1);
     else onClose();
   };
   const back = () => {
     setProgress(0);
+    setDraft('');
     setIndex((current) => Math.max(0, current - 1));
   };
 
@@ -72,9 +80,17 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
         }
       })();
     }
-    const started = Date.now();
+    // Temps accumulé : la saisie d'un commentaire suspend le compte à rebours.
+    let elapsed = 0;
+    let last = Date.now();
     const timer = window.setInterval(() => {
-      const elapsed = Date.now() - started;
+      const now = Date.now();
+      if (typingRef.current) {
+        last = now;
+        return;
+      }
+      elapsed += now - last;
+      last = now;
       setProgress(Math.min(1, elapsed / STORY_MS));
       if (elapsed >= STORY_MS) {
         window.clearInterval(timer);
@@ -89,6 +105,33 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé par story uniquement
   }, [story?.id]);
+
+  // Commentaires de la story affichée, rafraîchis comme un chat de live.
+  useEffect(() => {
+    if (!story) return;
+    let stopped = false;
+    const load = () => {
+      api
+        .getStoryComments(story.id)
+        .then((next) => {
+          if (!stopped) setComments(next);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 4000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé par story
+  }, [story?.id]);
+
+  // Le chat colle en bas à mesure que les commentaires arrivent.
+  useEffect(() => {
+    const el = commentsRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [comments]);
 
   const segments = useMemo(
     () =>
@@ -106,6 +149,21 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   if (!story) return null;
 
   const force = forces[story.id] ?? { forced: story.forced, count: story.forceCount };
+  const sendComment = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    try {
+      const comment = await api.addStoryComment(story.id, text);
+      setComments((prev) => [...prev, comment]);
+      setDraft('');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Commentaire impossible.');
+    } finally {
+      setSending(false);
+    }
+  };
+
   const giveForce = async () => {
     if (forcing) return;
     if (!user) {
@@ -166,6 +224,22 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
 
       <div className="relative flex flex-col gap-2 p-4 pb-6">
         {story.caption && <p className="text-sm font-medium text-white">{story.caption}</p>}
+        {comments.length > 0 && (
+          <div
+            ref={commentsRef}
+            className="flex max-h-[150px] flex-col gap-1.5 overflow-y-auto"
+            aria-live="polite"
+          >
+            {comments.map((comment) => (
+              <p
+                key={comment.id}
+                className="max-w-full self-start rounded-2xl bg-black/45 px-2.5 py-1 text-xs text-white"
+              >
+                <span className="font-semibold">{comment.name}</span> {comment.body}
+              </p>
+            ))}
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           {story.track ? (
             <div className="flex min-w-0 items-center gap-2 rounded-full bg-black/50 px-3 py-1.5">
@@ -189,6 +263,35 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
           >
             <BicepsFlexed size={17} strokeWidth={2.4} />
             <span className="text-[13px] font-bold">{force.count}</span>
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            key={story.id}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onFocus={() => {
+              typingRef.current = true;
+            }}
+            onBlur={() => {
+              typingRef.current = false;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void sendComment();
+            }}
+            maxLength={280}
+            placeholder="Commenter la story…"
+            aria-label="Commenter la story"
+            className="h-10 min-w-0 flex-1 rounded-full border border-white/20 bg-black/50 px-3.5 text-[13px] text-white placeholder:text-white/55 focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+          <button
+            type="button"
+            onClick={() => void sendComment()}
+            disabled={!draft.trim() || sending}
+            aria-label="Envoyer le commentaire"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-primary text-primary-contrast transition disabled:opacity-40"
+          >
+            <Send size={17} />
           </button>
         </div>
       </div>

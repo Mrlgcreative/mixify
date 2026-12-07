@@ -239,6 +239,17 @@ export interface Story {
   track?: Track;
 }
 
+/** Commentaire d'un auditeur sous une story. */
+export interface StoryComment {
+  id: string;
+  storyId: string;
+  userId: string;
+  name: string;
+  avatarUrl?: string;
+  body: string;
+  createdAt: string;
+}
+
 export type RepeatMode = 'off' | 'all' | 'one';
 
 /** Mode de transition entre titres, calqué sur les réglages d'Apple Music. */

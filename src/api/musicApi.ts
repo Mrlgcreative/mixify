@@ -21,6 +21,7 @@ import type {
   SearchResults,
   Shelf,
   Story,
+  StoryComment,
   Track,
   TrackInput,
 } from '../types/music';
@@ -386,6 +387,28 @@ function toArtistProfile(raw: ApiArtist): ArtistProfile {
   };
 }
 
+interface ApiStoryComment {
+  id: string;
+  story_id: string;
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  body: string;
+  created_at: string;
+}
+
+function toStoryComment(raw: ApiStoryComment): StoryComment {
+  return {
+    id: raw.id,
+    storyId: raw.story_id,
+    userId: raw.user_id,
+    name: raw.name,
+    avatarUrl: raw.avatar_url ?? undefined,
+    body: raw.body,
+    createdAt: raw.created_at,
+  };
+}
+
 function toTrack(raw: ApiTrack): Track {
   const artist: Artist = {
     id: raw.artist_id ?? '',
@@ -534,6 +557,9 @@ export interface MusicApi {
   deleteStory(id: string): Promise<void>;
   /** Donne ou retire « la force » d'une story ; renvoie l'état à jour. */
   giveStoryForce(storyId: string): Promise<{ forced: boolean; count: number }>;
+  /** Derniers commentaires d'une story active, du plus ancien au plus récent. */
+  getStoryComments(storyId: string): Promise<StoryComment[]>;
+  addStoryComment(storyId: string, body: string): Promise<StoryComment>;
   /** Profil artiste + catalogue du compte connecté (null s'il n'y a pas encore de profil). */
   getMyArtist(): Promise<ArtistDashboard | null>;
   /** Vue d'ensemble des écoutes du catalogue (null s'il n'y a pas encore de profil). */
@@ -956,6 +982,21 @@ class MixifyApi implements MusicApi {
       method: 'POST',
       body: JSON.stringify({ story_id: storyId }),
     });
+  }
+
+  async getStoryComments(storyId: string): Promise<StoryComment[]> {
+    const { comments } = await request<{ comments: ApiStoryComment[] }>(
+      `/api/stories/comments?story_id=${encodeURIComponent(storyId)}`,
+    );
+    return (comments ?? []).map(toStoryComment);
+  }
+
+  async addStoryComment(storyId: string, body: string): Promise<StoryComment> {
+    const { comment } = await request<{ comment: ApiStoryComment }>(
+      '/api/stories/comments',
+      { method: 'POST', body: JSON.stringify({ story_id: storyId, body }) },
+    );
+    return toStoryComment(comment);
   }
 
   async getMyArtist(): Promise<ArtistDashboard | null> {
