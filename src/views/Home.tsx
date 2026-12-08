@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Music, Pause, Play } from 'lucide-react';
 
 import { Carousel } from '../components/common/Carousel';
 import { Cover } from '../components/common/Cover';
@@ -85,6 +85,91 @@ function ShelfRow({ shelf, onOpenAlbum, onOpenArtist }: ShelfProps & HomeProps) 
   );
 }
 
+/**
+ * Sorties à venir en bannières : pochette à gauche, titre, nombre de morceaux
+ * et date de sortie à droite. Regroupées par album quand il y en a un.
+ */
+function UpcomingRow({ shelf }: { shelf: Shelf }) {
+  const groups = new Map<
+    string,
+    {
+      id: string;
+      title: string;
+      artist?: string;
+      coverUrl?: string;
+      releaseAt?: string;
+      count: number;
+    }
+  >();
+  for (const track of shelf.items.filter(isTrack)) {
+    const id = track.album?.id ?? track.id;
+    const entry = groups.get(id) ?? {
+      id,
+      title: track.album?.title ?? track.title,
+      artist: track.artist.name,
+      coverUrl: track.album?.coverUrl ?? track.coverUrl,
+      releaseAt: track.releaseAt,
+      count: 0,
+    };
+    entry.count += 1;
+    if (track.releaseAt && (!entry.releaseAt || track.releaseAt < entry.releaseAt)) {
+      entry.releaseAt = track.releaseAt;
+    }
+    groups.set(id, entry);
+  }
+  const items = [...groups.values()];
+  if (items.length === 0) return null;
+
+  const releaseLabel = (iso?: string) => {
+    if (!iso) return 'Date à confirmer';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return 'Date à confirmer';
+    return `Sortie le ${new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
+      month: 'short',
+    }).format(date)}`;
+  };
+
+  return (
+    <section className="mb-8">
+      <header className="mb-3 px-1">
+        <h2 className="text-xl font-bold text-white">{shelf.title}</h2>
+        {shelf.subtitle && <p className="text-sm text-muted">{shelf.subtitle}</p>}
+      </header>
+      <div className="flex flex-col gap-2.5">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="relative h-[190px] overflow-hidden rounded-panel border border-white/10 bg-card"
+          >
+            {item.coverUrl ? (
+              <img src={item.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-card" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#070708]/95 via-[#070708]/70 to-[#070708]/10" />
+            <div className="absolute right-3 top-3 rounded-full border border-primary/50 bg-black/50 px-3 py-1.5 text-[11px] font-bold text-primary backdrop-blur">
+              {releaseLabel(item.releaseAt)}
+            </div>
+            <div className="absolute inset-x-5 bottom-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                Prochaine sortie
+              </p>
+              <h3 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-white">
+                {item.title}
+              </h3>
+              {item.artist && <p className="truncate text-sm text-white/70">{item.artist}</p>}
+              <span className="mt-2.5 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/85">
+                {item.count} morceau{item.count > 1 ? 'x' : ''}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Section « Tes mix » : mixes personnalisés générés côté serveur, lancés en un tap. */
 function MixesRow() {
   const { data: mixes } = useMixes();
@@ -121,22 +206,50 @@ function formatMixDuration(ms?: number): string {
 function Shortcut({ track, queue }: { track: Track; queue: Track[] }) {
   const playTrack = usePlayer((s) => s.playTrack);
   const currentTrack = usePlayer((s) => s.currentTrack);
+  const isPlaying = usePlayer((s) => s.isPlaying);
   const toggle = usePlayer((s) => s.toggle);
 
   const active = currentTrack?.id === track.id;
+
+  const coverUrl = track.coverUrl ?? track.album?.coverUrl;
 
   return (
     <button
       type="button"
       onClick={() => (active ? void toggle() : void playTrack(track, queue))}
-      className="group flex items-center gap-2 overflow-hidden rounded-card bg-white/[0.06] pr-2 text-left transition hover:bg-white/[0.12] sm:gap-3 sm:pr-3"
+      aria-label={`${active && isPlaying ? 'Pause' : 'Lire'} ${track.title}`}
+      className="group relative flex h-[60px] items-center gap-3 overflow-hidden rounded-card border border-white/10 pr-2.5 text-left transition hover:border-primary/40"
+      style={
+        coverUrl
+          ? { backgroundImage: `url(${coverUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+          : undefined
+      }
     >
-      <Cover seed={track.id} title={track.title} className="h-10 w-10 shrink-0 text-xs sm:h-12 sm:w-12 sm:text-sm" />
-      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-white sm:text-sm">
-        {track.title}
+      {!coverUrl && (
+        <span className="absolute inset-0 bg-gradient-to-br from-primary/25 via-card to-panel" />
+      )}
+      <span className="absolute inset-0 bg-gradient-to-r from-[#070708]/95 via-[#070708]/60 to-[#070708]/25 transition group-hover:to-[#070708]/45" />
+      <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-white/15 bg-white/[0.08] shadow-[0_6px_14px_rgba(0,0,0,0.4)]">
+        {coverUrl ? (
+          <Cover seed={track.id} title={track.title} imageUrl={coverUrl} className="h-full w-full text-xs" />
+        ) : (
+          <Music size={16} className="text-primary/70" />
+        )}
       </span>
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-black opacity-100 transition sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover:opacity-100">
-        <Play size={12} fill="currentColor" className="ml-0.5 sm:h-3.5 sm:w-3.5" />
+      <span className="relative min-w-0 flex-1">
+        <span className="block truncate text-xs font-semibold text-white sm:text-[13px]">
+          {track.title}
+        </span>
+        <span className="mt-0.5 block truncate text-[10px] text-white/60 sm:text-[11px]">
+          {track.artist.name}
+        </span>
+      </span>
+      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white transition group-hover:border-primary group-hover:bg-primary group-hover:text-primary-contrast">
+        {active && isPlaying ? (
+          <Pause size={12} fill="currentColor" />
+        ) : (
+          <Play size={12} fill="currentColor" className="ml-0.5" />
+        )}
       </span>
     </button>
   );
@@ -240,6 +353,12 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
   const localIds = new Set((localShelf?.items ?? []).filter(isTrack).map((track) => track.id));
   const activeIndex = slides.length > 0 ? index % slides.length : 0;
   const hero = slides[activeIndex];
+  // Au plus 5 points, fenêtre centrée sur le slide actif : la barre ne
+  // s'allonge plus avec le catalogue.
+  const dotStart = Math.max(0, Math.min(activeIndex - 2, slides.length - 5));
+  const visibleDots = slides
+    .slice(dotStart, dotStart + 5)
+    .map((slide, offset) => ({ slide, slideIndex: dotStart + offset }));
 
   // Raccourcis : les six premiers titres du catalogue publié.
   const catalog = data.shelves.find((shelf) => shelf.id === 'nouveautes')?.items ?? [];
@@ -272,9 +391,9 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
         </section>
       )}
 
-      {/* À la une : carrousel de mixs tirés au hasard, l'interface s'efface devant le titre. */}
+      {/* À la une : affiche plein cadre, l'interface s'efface devant le titre. */}
       <section
-        className="relative mt-8 overflow-hidden rounded-panel bg-gradient-to-br from-primary/20 via-card to-panel p-5 md:p-8"
+        className="relative mt-8 h-[280px] overflow-hidden rounded-panel border border-white/10 bg-card md:h-[320px]"
         role="region"
         aria-roledescription="carrousel"
         aria-label="Mix à la une"
@@ -285,97 +404,108 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHovered(false);
         }}
       >
-        <div
-          key={hero?.id ?? 'mixify'}
-          className="relative flex animate-hero-in flex-wrap items-end gap-6"
-        >
-          <Cover
-            seed={hero?.id ?? 'mixify'}
-            title={hero?.title ?? 'Mixify'}
-            imageUrl={hero?.album?.coverUrl ?? hero?.coverUrl}
-            rounded="panel"
-            className="h-40 w-40 text-3xl shadow-card md:h-52 md:w-52"
+        {hero?.album?.coverUrl || hero?.coverUrl ? (
+          <img
+            key={hero?.id ?? 'mixify'}
+            src={hero.album?.coverUrl ?? hero.coverUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full animate-hero-fade object-cover"
           />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-              {hero && localIds.has(hero.id) ? 'Scène de Kolwezi' : 'À la une'}
-            </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white md:text-5xl">
-              {hero?.title ?? 'Ton mix du jour est prêt'}
-            </h2>
-            <p className="mt-2 max-w-md text-sm text-subtle">
-              {hero
-                ? `${hero.artist.name}${hero.album?.title ? ` — ${hero.album.title}` : ''}`
-                : 'Les artistes de Kolwezi et du Congo, réunis sur Mixify.'}
-            </p>
-            <p className="mt-1 max-w-md text-xs text-muted">
-              Enchaînement automatique, tempo aligné, transitions sans couture.
-            </p>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/35 via-card to-panel" />
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070708]/95 via-[#070708]/35 to-transparent" />
+
+        <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-3">
+          <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary backdrop-blur">
+            {hero && localIds.has(hero.id) ? 'Scène de Kolwezi' : 'À la une'}
+          </span>
+          {slides.length > 1 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => goTo(activeIndex - 1)}
+                aria-label="Mix précédent"
+                className="rounded-full border border-white/20 bg-black/45 p-2 text-white transition hover:border-primary/60"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setManualPaused((value) => !value)}
+                aria-label={manualPaused ? 'Reprendre le carrousel' : 'Mettre le carrousel en pause'}
+                className="rounded-full border border-white/20 bg-black/45 p-2 text-white transition hover:border-primary/60"
+              >
+                {manualPaused ? <Play size={15} fill="currentColor" /> : <Pause size={15} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo(activeIndex + 1)}
+                aria-label="Mix suivant"
+                className="rounded-full border border-white/20 bg-black/45 p-2 text-white transition hover:border-primary/60"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div key={hero?.id ?? 'mixify'} className="absolute inset-x-5 bottom-4 animate-hero-in">
+          <p className="truncate text-xs font-medium text-white/75">
+            {hero
+              ? `${hero.artist.name}${hero.album?.title ? ` · ${hero.album.title}` : ''}`
+              : 'Les artistes de Kolwezi et du Congo, réunis sur Mixify.'}
+          </p>
+          <h2 className="mt-1 line-clamp-2 break-words text-3xl font-extrabold tracking-tight text-white md:text-4xl">
+            {hero?.title ?? 'Ton mix du jour est prêt'}
+          </h2>
+          <p className="mt-1 max-w-md text-xs text-white/60">
+            Enchaînement automatique, tempo aligné, transitions sans couture.
+          </p>
+          <div className="mt-4 flex items-center gap-4">
             <button
               type="button"
               onClick={() => hero && void playTrack(hero, heroQueue)}
               disabled={!hero}
-              className="mt-5 flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-contrast transition enabled:hover:scale-[1.02] disabled:opacity-40"
+              className="flex flex-none items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-bold text-primary-contrast transition enabled:hover:scale-[1.02] disabled:opacity-40"
             >
               <Play size={16} fill="currentColor" /> Écouter le mix
             </button>
+            {slides.length > 1 && (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center">
+                {visibleDots.map(({ slide, slideIndex }) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => goTo(slideIndex)}
+                    aria-label={`Afficher ${slide.title}`}
+                    aria-current={slideIndex === activeIndex ? 'true' : undefined}
+                    className="group flex h-6 w-5 items-center justify-center"
+                  >
+                    <span
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        slideIndex === activeIndex
+                          ? 'w-5 bg-primary'
+                          : 'w-1.5 bg-white/40 group-hover:bg-white/70'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-
-        {slides.length > 1 && (
-          <div className="relative mt-5 flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center">
-              {slides.map((slide, slideIndex) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => goTo(slideIndex)}
-                  aria-label={`Afficher ${slide.title}`}
-                  aria-current={slideIndex === activeIndex ? 'true' : undefined}
-                  className="group flex h-6 w-4 items-center justify-center"
-                >
-                  <span
-                    className={`h-1.5 rounded-full transition-all ${
-                      slideIndex === activeIndex ? 'w-4 bg-primary' : 'w-1.5 bg-white/30 group-hover:bg-white/60'
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => goTo(activeIndex - 1)}
-              aria-label="Mix précédent"
-              className="rounded-full border border-white/10 bg-black/30 p-2 text-subtle transition hover:border-primary/50 hover:text-white"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setManualPaused((value) => !value)}
-              aria-label={manualPaused ? 'Reprendre le carrousel' : 'Mettre le carrousel en pause'}
-              className="rounded-full border border-white/10 bg-black/30 p-2 text-subtle transition hover:border-primary/50 hover:text-white"
-            >
-              {manualPaused ? <Play size={16} fill="currentColor" /> : <Pause size={16} />}
-            </button>
-            <button
-              type="button"
-              onClick={() => goTo(activeIndex + 1)}
-              aria-label="Mix suivant"
-              className="rounded-full border border-white/10 bg-black/30 p-2 text-subtle transition hover:border-primary/50 hover:text-white"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary/20 blur-3xl" />
       </section>
 
       <div className="mt-8">
         <MixesRow />
-        {otherShelves.map((shelf) => (
-          <ShelfRow key={shelf.id} shelf={shelf} onOpenAlbum={onOpenAlbum} onOpenArtist={onOpenArtist} />
-        ))}
+        {otherShelves.map((shelf) =>
+          shelf.id === 'sort-bientot' ? (
+            <UpcomingRow key={shelf.id} shelf={shelf} />
+          ) : (
+            <ShelfRow key={shelf.id} shelf={shelf} onOpenAlbum={onOpenAlbum} onOpenArtist={onOpenArtist} />
+          ),
+        )}
       </div>
     </div>
   );

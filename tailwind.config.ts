@@ -52,12 +52,17 @@ export default {
           '0%': { opacity: '0', transform: 'translateY(8px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        'hero-fade': {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
       },
       animation: {
         'neon-pulse': 'neon-pulse 1.8s ease-in-out infinite',
         'equalizer': 'equalizer 0.9s ease-in-out infinite',
         'toast-in': 'toast-in 0.18s ease-out',
         'hero-in': 'hero-in 0.45s ease-out',
+        'hero-fade': 'hero-fade 0.6s ease-out',
       },
     },
   },

@@ -34,7 +34,12 @@ export function StoryComposer({
 
   const tracks = dashboard?.tracks ?? [];
   const selectedTrack = tracks.find((track) => track.id === trackId);
-  const maxExcerptStart = Math.max(0, (selectedTrack?.duration ?? 0) - EXCERPT_SECONDS);
+  // Durée absente sur certains morceaux : on laisse quand même choisir,
+  // le serveur bornera s'il connaît la durée.
+  const knownDuration = (selectedTrack?.duration ?? 0) > 0;
+  const maxExcerptStart = knownDuration
+    ? Math.max(0, (selectedTrack?.duration ?? 0) - EXCERPT_SECONDS)
+    : 600;
 
   const pickImage = async (file: File | undefined) => {
     if (!file) return;
@@ -157,9 +162,11 @@ export function StoryComposer({
           <>
             <h3 className="mb-2 mt-4 text-sm font-semibold text-white">Séquence de l’extrait</h3>
             <p className="mb-2 text-xs text-muted">
-              {maxExcerptStart > 0
-                ? `${mmss(excerptStart)} → ${mmss(excerptStart + EXCERPT_SECONDS)} sur ${mmss(selectedTrack.duration)}`
-                : 'Morceau de moins de 30 s : extrait complet'}
+              {!knownDuration
+                ? `${mmss(excerptStart)} → ${mmss(excerptStart + EXCERPT_SECONDS)} (durée inconnue)`
+                : selectedTrack.duration <= EXCERPT_SECONDS
+                  ? 'Morceau de moins de 30 s : extrait complet'
+                  : `${mmss(excerptStart)} → ${mmss(excerptStart + EXCERPT_SECONDS)} sur ${mmss(selectedTrack.duration)}`}
             </p>
             {maxExcerptStart > 0 && (
               <input

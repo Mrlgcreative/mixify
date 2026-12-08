@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BicepsFlexed, Music2, Send, X } from 'lucide-react';
+import {
+  BicepsFlexed,
+  Music2,
+  Pause,
+  Play,
+  Send,
+  SkipBack,
+  SkipForward,
+  X,
+} from 'lucide-react';
 
 import { api } from '../../api/musicApi';
 import type { Story, StoryComment } from '../../types/music';
@@ -18,6 +27,12 @@ function age(iso: string): string {
   return `il y a ${Math.floor(minutes / 60)} h`;
 }
 
+/** mm:ss, comme sur le lecteur. */
+function clock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
 interface StoriesViewerProps {
   stories: Story[];
   /** Index de départ dans la liste fournie. */
@@ -29,40 +44,60 @@ interface StoriesViewerProps {
 export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   const [index, setIndex] = useState(start);
   const [progress, setProgress] = useState(0);
+  const [storyPaused, setStoryPaused] = useState(false);
   // État local des forces : évite de recharger les stories après chaque clic.
   const [forces, setForces] = useState<Record<string, { forced: boolean; count: number }>>({});
   const [forcing, setForcing] = useState(false);
   const [comments, setComments] = useState<StoryComment[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  // La saisie met la story en pause : on ne perd pas son commentaire.
+  // La saisie ou la pause suspend le compte à rebours de la story.
   const typingRef = useRef(false);
+  const pausedRef = useRef(false);
   const commentsRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((s) => s.user);
   const toast = useToast();
   const playTrack = usePlayer((s) => s.playTrack);
   const pause = usePlayer((s) => s.pause);
+  const toggle = usePlayer((s) => s.toggle);
+
+  useEffect(() => {
+    pausedRef.current = storyPaused;
+  }, [storyPaused]);
 
   const story = stories[index] ?? stories[stories.length - 1];
 
   const advance = () => {
     setProgress(0);
     setDraft('');
+    setStoryPaused(false);
     if (index + 1 < stories.length) setIndex(index + 1);
     else onClose();
   };
   const back = () => {
     setProgress(0);
     setDraft('');
+    setStoryPaused(false);
     setIndex((current) => Math.max(0, current - 1));
   };
 
-  // Échap ferme, flèches naviguent.
+  // Échap ferme, flèches naviguent, espace met en pause.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
       else if (event.key === 'ArrowRight') advance();
       else if (event.key === 'ArrowLeft') back();
+      else if (event.key === ' ' && (event.target as HTMLElement | null)?.tagName !== 'INPUT') {
+        event.preventDefault();
+        setStoryPaused((value) => {
+          if (value) {
+            if (story?.track) void toggle();
+          } else {
+            if (story?.track) pause();
+          }
+          return !value;
+        });
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -80,12 +115,12 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
         }
       })();
     }
-    // Temps accumulé : la saisie d'un commentaire suspend le compte à rebours.
+    // Temps accumulé : la saisie d'un commentaire ou la pause suspend le compte.
     let elapsed = 0;
     let last = Date.now();
     const timer = window.setInterval(() => {
       const now = Date.now();
-      if (typingRef.current) {
+      if (typingRef.current || pausedRef.current) {
         last = now;
         return;
       }
@@ -136,9 +171,9 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   const segments = useMemo(
     () =>
       stories.map((item, i) => (
-        <div key={item.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">
+        <div key={item.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
           <div
-            className="h-full bg-white"
+            className="h-full rounded-full bg-white"
             style={{ width: i < index ? '100%' : i === index ? `${progress * 100}%` : '0%' }}
           />
         </div>
@@ -149,6 +184,8 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   if (!story) return null;
 
   const force = forces[story.id] ?? { forced: story.forced, count: story.forceCount };
+  const elapsedSeconds = (progress * STORY_MS) / 1000;
+
   const sendComment = async () => {
     const text = draft.trim();
     if (!text || sending) return;
@@ -181,6 +218,16 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
     }
   };
 
+  const toggleStory = () => {
+    if (storyPaused) {
+      setStoryPaused(false);
+      if (story.track) void toggle();
+    } else {
+      setStoryPaused(true);
+      if (story.track) pause();
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col bg-black"
@@ -189,31 +236,62 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
       aria-label={`Story de ${story.artistName}`}
     >
       <img src={story.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/85" />
 
       <div className="relative flex flex-col gap-3 p-4">
-        <div className="flex gap-1">{segments}</div>
-        <div className="flex items-center gap-3">
-          <Cover
-            seed={story.artistId}
-            title={story.artistName}
-            imageUrl={story.artistImage}
-            rounded="full"
-            className="h-9 w-9 text-xs"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{story.artistName}</p>
-            <p className="text-xs text-white/70">{age(story.createdAt)}</p>
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-black/35 py-1 pl-1 pr-3 backdrop-blur-md">
+            <Cover
+              seed={story.artistId}
+              title={story.artistName}
+              imageUrl={story.artistImage}
+              rounded="full"
+              className="h-9 w-9 flex-none text-xs"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-semibold text-white">{story.artistName}</p>
+              <p className="truncate text-[11px] text-white/60">{age(story.createdAt)}</p>
+            </div>
           </div>
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={() => void giveForce()}
+            disabled={forcing}
+            aria-pressed={force.forced}
+            aria-label={force.forced ? 'Retirer la force' : 'Donner la force à cette story'}
+            className={`relative flex h-11 w-11 flex-none items-center justify-center rounded-full border backdrop-blur-md transition disabled:opacity-60 ${
+              force.forced
+                ? 'border-primary bg-primary text-primary-contrast'
+                : 'border-white/10 bg-black/35 text-white hover:border-primary/60'
+            }`}
+          >
+            <BicepsFlexed size={19} strokeWidth={2.4} />
+            {force.count > 0 && (
+              <span
+                className={`absolute -right-1 -top-1 min-w-4 rounded-full px-1 text-center text-[9px] font-bold leading-4 ${
+                  force.forced ? 'bg-primary-contrast text-primary' : 'bg-primary text-primary-contrast'
+                }`}
+              >
+                {force.count}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="rounded-full p-2 text-white transition hover:bg-white/10"
+            className="flex h-11 w-11 flex-none items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
           >
-            <X size={20} />
+            <X size={19} />
           </button>
         </div>
+
+        <div className="flex items-center justify-between px-1 text-[12px] font-semibold tabular-nums text-white/85">
+          <span>{clock(elapsedSeconds)}</span>
+          <span>-{clock(STORY_MS / 1000 - elapsedSeconds)}</span>
+        </div>
+        <div className="flex gap-1">{segments}</div>
       </div>
 
       {/* Zones de tap gauche/droite, sous les contrôles du haut et du bas. */}
@@ -240,6 +318,7 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
             ))}
           </div>
         )}
+
         <div className="flex items-center justify-between gap-3">
           {story.track ? (
             <div className="flex min-w-0 items-center gap-2 rounded-full bg-black/50 px-3 py-1.5">
@@ -249,22 +328,38 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
           ) : (
             <span />
           )}
-          <button
-            type="button"
-            onClick={() => void giveForce()}
-            disabled={forcing}
-            aria-pressed={force.forced}
-            aria-label={force.forced ? 'Retirer la force' : 'Donner la force à cette story'}
-            className={`flex flex-none items-center gap-1.5 rounded-full border px-3 py-1.5 transition disabled:opacity-60 ${
-              force.forced
-                ? 'border-primary bg-primary text-primary-contrast'
-                : 'border-primary/55 bg-black/45 text-primary hover:bg-black/60'
-            }`}
-          >
-            <BicepsFlexed size={17} strokeWidth={2.4} />
-            <span className="text-[13px] font-bold">{force.count}</span>
-          </button>
+          <div className="flex flex-none items-center gap-2">
+            <button
+              type="button"
+              onClick={back}
+              aria-label="Story précédente"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
+            >
+              <SkipBack size={17} fill="currentColor" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleStory}
+              aria-label={storyPaused ? 'Reprendre la story' : 'Mettre la story en pause'}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
+            >
+              {storyPaused ? (
+                <Play size={18} fill="currentColor" className="ml-0.5" />
+              ) : (
+                <Pause size={18} fill="currentColor" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={advance}
+              aria-label="Story suivante"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
+            >
+              <SkipForward size={17} fill="currentColor" />
+            </button>
+          </div>
         </div>
+
         <div className="flex items-center gap-2">
           <input
             key={story.id}

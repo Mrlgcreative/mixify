@@ -295,6 +295,7 @@ interface ApiTrack {
   artiste_info?: ApiArtist | null;
   album: string | null;
   cover_url: string | null;
+  release_at?: string | null;
   duration_ms: number | null;
   audio_url: string | null;
   bpm: number | null;
@@ -431,6 +432,7 @@ function toTrack(raw: ApiTrack): Track {
         }
       : undefined,
     duration: (raw.duration_ms ?? 0) / 1000,
+    releaseAt: raw.release_at ?? undefined,
     streamUrl: raw.audio_url ?? undefined,
     bpm: raw.bpm ?? undefined,
     key: raw.key ?? undefined,
@@ -611,13 +613,15 @@ class MixifyApi implements MusicApi {
   }
 
   async getHome(): Promise<HomeFeed> {
-    const [{ tracks }, { artists }, playlists] = await Promise.all([
+    const [{ tracks }, { tracks: upcomingTracks }, { artists }, playlists] = await Promise.all([
       request<{ tracks: ApiTrack[] }>('/api/tracks?stats=1'),
+      request<{ tracks: ApiTrack[] }>('/api/tracks?upcoming=1'),
       request<{ artists: ApiArtist[] }>('/api/artists'),
       this.myPlaylists().catch(() => []),
     ]);
 
     const mappedTracks = tracks.map(toTrack);
+    const mappedUpcoming = upcomingTracks.map(toTrack);
     const mappedArtists = artists.map(toArtist);
     const withTempo = mappedTracks.filter((track) => track.bpm);
     const byPlays = (a: Track, b: Track) => (b.plays ?? 0) - (a.plays ?? 0);
@@ -722,6 +726,15 @@ class MixifyApi implements MusicApi {
         title: 'Ambiances & occasions',
         subtitle: 'Mariage, église, soirée',
         items: moods,
+      });
+    }
+
+    if (mappedUpcoming.length > 0) {
+      shelves.push({
+        id: 'sort-bientot',
+        title: 'Sort bientôt',
+        subtitle: 'Les prochaines sorties du catalogue',
+        items: mappedUpcoming,
       });
     }
 

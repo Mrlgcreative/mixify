@@ -124,6 +124,8 @@ export interface Track {
   coverUrl?: string;
   /** Durée en secondes. */
   duration: number;
+  /** Date de sortie annoncée (ISO) : annonce seulement avant la date. */
+  releaseAt?: string;
   /** URL de streaming déjà résolue (l'API peut aussi l'exposer via getStreamUrl). */
   streamUrl?: string;
   /** BPM : utilisé par l'Auto-Mix pour synchroniser le tempo (beat-sync). */
