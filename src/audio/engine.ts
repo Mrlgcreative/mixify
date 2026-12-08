@@ -341,7 +341,8 @@ export class AudioEngine {
   }
 
   pause(): void {
-    this.decks[this.active].el.pause();
+    // Rien n'a encore été chargé (pause demandée depuis une story, par ex.).
+    this.decks[this.active]?.el.pause();
   }
 
   seek(seconds: number): void {
