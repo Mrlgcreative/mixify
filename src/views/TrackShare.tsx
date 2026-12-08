@@ -52,11 +52,11 @@ export function TrackShareView({ id }: { id: string }) {
 
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent"
+              className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.97)_0%,rgba(0,0,0,0.59)_22%,rgba(0,0,0,0.16)_45%,transparent_65%)]"
             />
 
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-start p-5 text-left sm:p-6">
-              <h1 className="max-w-full text-3xl font-extrabold leading-[1.05] tracking-tight text-white drop-shadow-sm">
+              <h1 className="max-w-full break-words text-balance text-3xl font-extrabold leading-[1.05] tracking-tight text-white drop-shadow-sm">
                 {track.title}
               </h1>
               <p className="mt-2 max-w-full text-base font-semibold text-white/80">

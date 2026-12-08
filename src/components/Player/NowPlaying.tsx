@@ -26,9 +26,9 @@ import { OutputMenu } from './OutputMenu';
 import { usePlayer } from '../../store/playerStore';
 import { useFollows } from '../../store/followsStore';
 import { useLibraryStore } from '../../store/libraryStore';
+import { useShare } from '../../store/shareStore';
 import { imageHues, seedHues } from '../../utils/coverColors';
 import { formatTime } from '../../utils/format';
-import { shareTrackToWhatsApp } from '../../utils/share';
 
 interface NowPlayingProps {
   open: boolean;
@@ -73,6 +73,7 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
   const repeat = usePlayer((s) => s.repeat);
   const mixing = usePlayer((s) => s.mixing);
   const queueOpen = usePlayer((s) => s.queueOpen);
+  const openShare = useShare((s) => s.open);
 
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
@@ -359,7 +360,7 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
                 label="File"
               />
               <ActionPill
-                onClick={() => void shareTrackToWhatsApp(currentTrack)}
+                onClick={() => openShare(currentTrack)}
                 icon={<Share2 size={17} />}
                 label="Partager"
               />

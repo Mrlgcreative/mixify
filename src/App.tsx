@@ -12,6 +12,7 @@ import { Header } from './components/Header/Header';
 import { MobileNav } from './components/MobileNav/MobileNav';
 import { Player } from './components/Player/Player';
 import { QueuePanel } from './components/Queue/QueuePanel';
+import { ShareSheet } from './components/Share/ShareSheet';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { Home } from './views/Home';
 import { MixView } from './views/MixView';
@@ -353,6 +354,7 @@ export default function App() {
         {queueOpen && <QueuePanel />}
       </div>
       <AdGate onSubscribe={() => navigate('subscription')} />
+      <ShareSheet />
     </div>
   );
 }

@@ -7,9 +7,9 @@ import {
   Heart,
   ListPlus,
   Loader2,
-  MessageCircle,
   Pause,
   Play,
+  Share2,
   Trash2,
 } from 'lucide-react';
 
@@ -19,8 +19,8 @@ import { useToast } from './Toast';
 import { downloadTrack, listDownloads, removeDownload } from '../../audio/offline';
 import { useLibraryStore } from '../../store/libraryStore';
 import { usePlayer } from '../../store/playerStore';
+import { useShare } from '../../store/shareStore';
 import { estimateAudioBytes, formatBytes } from '../../utils/format';
-import { shareTrackToWhatsApp } from '../../utils/share';
 import type { Track } from '../../types/music';
 
 interface TrackListProps {
@@ -58,6 +58,7 @@ export function TrackList({
 }: TrackListProps) {
   const currentTrack = usePlayer((s) => s.currentTrack);
   const isPlaying = usePlayer((s) => s.isPlaying);
+  const openShare = useShare((s) => s.open);
   const queue = usePlayer((s) => s.queue);
   const playTrack = usePlayer((s) => s.playTrack);
   const toggle = usePlayer((s) => s.toggle);
@@ -243,12 +244,12 @@ export function TrackList({
               {!sortable && (
                 <button
                   type="button"
-                  onClick={() => void shareTrackToWhatsApp(track)}
-                  title="Partager sur WhatsApp"
-                  aria-label={`Partager ${track.title} sur WhatsApp`}
-                  className="text-[#25D366] transition hover:text-[#3ee27a]"
+                  onClick={() => openShare(track)}
+                  title="Partager"
+                  aria-label={`Partager ${track.title}`}
+                  className="text-subtle transition hover:text-primary"
                 >
-                  <MessageCircle size={16} />
+                  <Share2 size={15} />
                 </button>
               )}
               <span className="tabular-nums">{formatTime(track.duration)}</span>
