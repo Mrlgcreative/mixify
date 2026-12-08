@@ -254,29 +254,7 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
             </div>
           </div>
           <div className="flex-1" />
-          <button
-            type="button"
-            onClick={() => void giveForce()}
-            disabled={forcing}
-            aria-pressed={force.forced}
-            aria-label={force.forced ? 'Retirer la force' : 'Donner la force à cette story'}
-            className={`relative flex h-11 w-11 flex-none items-center justify-center rounded-full border backdrop-blur-md transition disabled:opacity-60 ${
-              force.forced
-                ? 'border-primary bg-primary text-primary-contrast'
-                : 'border-white/10 bg-black/35 text-white hover:border-primary/60'
-            }`}
-          >
-            <BicepsFlexed size={19} strokeWidth={2.4} />
-            {force.count > 0 && (
-              <span
-                className={`absolute -right-1 -top-1 min-w-4 rounded-full px-1 text-center text-[9px] font-bold leading-4 ${
-                  force.forced ? 'bg-primary-contrast text-primary' : 'bg-primary text-primary-contrast'
-                }`}
-              >
-                {force.count}
-              </span>
-            )}
-          </button>
+
           <button
             type="button"
             onClick={onClose}
@@ -356,6 +334,29 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
             >
               <SkipForward size={17} fill="currentColor" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void giveForce()}
+              disabled={forcing}
+              aria-pressed={force.forced}
+              aria-label={force.forced ? 'Retirer la force' : 'Donner la force à cette story'}
+              className={`relative flex h-11 w-11 flex-none items-center justify-center rounded-full border backdrop-blur-md transition disabled:opacity-60 ${
+                force.forced
+                  ? 'border-primary bg-primary text-primary-contrast'
+                  : 'border-white/10 bg-black/35 text-white hover:border-primary/60'
+              }`}
+            >
+              <BicepsFlexed size={19} strokeWidth={2.4} />
+              {force.count > 0 && (
+                <span
+                  className={`absolute -right-1 -top-1 min-w-4 rounded-full px-1 text-center text-[9px] font-bold leading-4 ${
+                    force.forced ? 'bg-primary-contrast text-primary' : 'bg-primary text-primary-contrast'
+                  }`}
+                >
+                  {force.count}
+                </span>
+              )}
             </button>
           </div>
         </div>
