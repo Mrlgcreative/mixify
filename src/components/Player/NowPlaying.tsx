@@ -1,14 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   BadgeCheck,
-  Check,
   ChevronDown,
   ChevronRight,
-  Download,
   FileText,
   Heart,
   ListMusic,
-  Loader2,
   Pause,
   Play,
   Repeat,
@@ -26,14 +23,11 @@ import type { ArtistProfile } from '../../types/music';
 import { MixingBadge } from '../AutoMix/AutoMixToggle';
 import { Cover } from '../common/Cover';
 import { OutputMenu } from './OutputMenu';
-import { useConfirm } from '../common/ConfirmDialog';
-import { useToast } from '../common/Toast';
-import { downloadTrack, listDownloads, removeDownload } from '../../audio/offline';
 import { usePlayer } from '../../store/playerStore';
 import { useFollows } from '../../store/followsStore';
 import { useLibraryStore } from '../../store/libraryStore';
 import { imageHues, seedHues } from '../../utils/coverColors';
-import { estimateAudioBytes, formatBytes, formatTime } from '../../utils/format';
+import { formatTime } from '../../utils/format';
 import { shareTrackToWhatsApp } from '../../utils/share';
 
 interface NowPlayingProps {
@@ -43,19 +37,15 @@ interface NowPlayingProps {
   onOpenArtist: (artistId: string) => void;
 }
 
-/** Action du bas du lecteur : icône ronde, libellé court, détail optionnel. */
-function ActionButton({
+/** Action compacte d'une capsule du bas : icône et libellé court. */
+function ActionPill({
   icon,
   label,
-  hint,
-  accent,
   active,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
-  hint?: string;
-  accent?: string;
   active?: boolean;
   onClick: () => void;
 }) {
@@ -63,17 +53,13 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-1 text-[10px] font-medium transition ${
-        active ? 'text-primary' : 'text-white/60 hover:text-white'
+      aria-pressed={active}
+      className={`flex flex-col items-center gap-0.5 rounded-full px-3 py-1.5 text-[9px] font-medium transition ${
+        active ? 'bg-primary/15 text-primary' : 'text-white/60 hover:bg-white/10 hover:text-white'
       }`}
     >
-      <span
-        className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/5 ${accent ?? ''}`}
-      >
-        {icon}
-      </span>
-      <span className="max-w-full truncate">{label}</span>
-      {hint && <span className="text-[9px] leading-none text-white/35">{hint}</span>}
+      {icon}
+      <span>{label}</span>
     </button>
   );
 }
@@ -109,12 +95,8 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsError, setLyricsError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ bytes?: number } | null>(null);
-  const [downloadBusy, setDownloadBusy] = useState(false);
   const [outputOpen, setOutputOpen] = useState(false);
   const [artistProfile, setArtistProfile] = useState<ArtistProfile | null>(null);
-  const ask = useConfirm();
-  const toast = useToast();
 
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
 
@@ -123,10 +105,6 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
     setLyricsError(null);
     setLyricsLoading(false);
     setShowLyricsSheet(false);
-    const entry = currentTrack
-      ? listDownloads().find((item) => item.track.id === currentTrack.id)
-      : undefined;
-    setSaved(entry ? { bytes: entry.bytes } : null);
   }, [currentTrack?.id]);
 
   // Fond aux couleurs de la pochette : dégradé génératif immédiat, puis
@@ -202,39 +180,6 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
     }
   };
 
-  const handleDownload = async () => {
-    if (downloadBusy) return;
-    if (saved) {
-      const ok = await ask({
-        title: `Supprimer le téléchargement de « ${currentTrack.title} » ?`,
-        description: 'Le morceau ne sera plus disponible hors ligne.',
-        confirmLabel: 'Supprimer',
-        danger: true,
-      });
-      if (!ok) return;
-    }
-    setDownloadBusy(true);
-    try {
-      if (saved) {
-        await removeDownload(currentTrack.id);
-        setSaved(null);
-        toast.success('Téléchargement supprimé.');
-      } else {
-        await downloadTrack(currentTrack);
-        const entry = listDownloads().find((item) => item.track.id === currentTrack.id);
-        setSaved(entry ? { bytes: entry.bytes } : {});
-        toast.success(`« ${currentTrack.title} » disponible hors ligne.`);
-      }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Téléchargement impossible.');
-    } finally {
-      setDownloadBusy(false);
-    }
-  };
-
-  const sizeBytes = saved?.bytes ?? estimateAudioBytes(duration || currentTrack.duration);
-  const sizeText = sizeBytes > 0 ? formatBytes(sizeBytes) : '';
-
   const openLyricsSheet = () => {
     setShowLyricsSheet(true);
     void fetchLyrics();
@@ -264,61 +209,55 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
       </header>
 
       <main className="scrollbar-thin relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+14px)]">
-        {/* Pochette : presque toute la largeur, réduite sur les écrans courts. */}
-        <div className="flex shrink-0 grow items-center justify-center py-3">
-          <div className="relative size-[min(82vw,46dvh)] max-w-[420px]">
-            <div
-              className="absolute -inset-6 rounded-[40px] opacity-70 blur-3xl"
-              style={{ backgroundColor: `hsl(${palette.hue} 70% 50%)` }}
-            />
+        <div className="space-y-3.5 pt-3">
+          {/* Carte : pochette, titre, progression et contrôles groupés. */}
+          <div className="rounded-[22px] border border-white/10 bg-white/[0.045] p-3.5">
             <Cover
               seed={currentTrack.id}
               title={currentTrack.title}
               imageUrl={currentTrack.album?.coverUrl ?? currentTrack.coverUrl}
-              className="relative aspect-square w-full rounded-[26px] shadow-[0_40px_100px_rgba(0,0,0,0.65)]"
+              className="mx-auto aspect-square w-full max-w-[420px] rounded-[14px]"
             />
-          </div>
-        </div>
-
-        <div className="space-y-3.5">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <h1 className="min-w-0 truncate text-[22px] font-semibold tracking-tight text-white">
-                  {currentTrack.title}
-                </h1>
-                {mixing && <MixingBadge />}
+            <div className="mt-3 flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="min-w-0 truncate text-[17px] font-semibold tracking-tight text-white">
+                    {currentTrack.title}
+                  </h1>
+                  {mixing && <MixingBadge />}
+                </div>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <p className="min-w-0 truncate text-[11px] text-white/60">
+                    {currentTrack.artist.name}
+                  </p>
+                  {canFollow && (
+                    <button
+                      type="button"
+                      onClick={() => toggleFollow(currentTrack.artist)}
+                      aria-pressed={isFollow}
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        isFollow
+                          ? 'border-white/25 text-white/60 hover:border-white/40'
+                          : 'border-primary/50 text-primary hover:bg-primary/10'
+                      }`}
+                    >
+                      {isFollow ? 'Abonné' : "S'abonner"}
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="mt-0.5 flex items-center gap-2">
-                <p className="min-w-0 truncate text-[15px] text-white/60">{currentTrack.artist.name}</p>
-                {canFollow && (
-                  <button
-                    type="button"
-                    onClick={() => toggleFollow(currentTrack.artist)}
-                    aria-pressed={isFollow}
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
-                      isFollow
-                        ? 'border-white/25 text-white/60 hover:border-white/40'
-                        : 'border-primary/50 text-primary hover:bg-primary/10'
-                    }`}
-                  >
-                    {isFollow ? 'Abonné' : "S'abonner"}
-                  </button>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => void toggleFavorite(currentTrack.id)}
+                aria-pressed={liked}
+                aria-label={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
+                  liked ? 'text-primary' : 'text-white/70 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <Heart size={22} fill={liked ? 'currentColor' : 'none'} />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void toggleFavorite(currentTrack.id)}
-              aria-pressed={liked}
-              aria-label={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${
-                liked ? 'text-primary' : 'text-white/70 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <Heart size={24} fill={liked ? 'currentColor' : 'none'} />
-            </button>
-          </div>
 
           {/* Progression : piste fine, zone de glissement plus large. */}
           <div>
@@ -396,92 +335,106 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
               <RepeatIcon size={20} />
             </button>
           </div>
+          </div>
 
-          {/* Actions du bas : téléchargement à gauche, le reste groupé à droite. */}
+          {/* Actions du bas : paroles/sortie à gauche, file/partage à droite. */}
           <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-            <ActionButton
-              onClick={() => void handleDownload()}
-              active={Boolean(saved)}
-              icon={
-                downloadBusy ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : saved ? (
-                  <Check size={18} />
-                ) : (
-                  <Download size={18} />
-                )
-              }
-              label={saved ? 'Hors ligne' : 'Télécharger'}
-              hint={sizeText ? `${saved?.bytes ? '' : '≈'}${sizeText}` : undefined}
-            />
-            <div className="flex items-center gap-3">
-              <ActionButton
-                onClick={() => void shareTrackToWhatsApp(currentTrack)}
-                accent="text-[#25D366]"
-                icon={<Share2 size={18} />}
-                label="WhatsApp"
-              />
-              <ActionButton
+            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1">
+              <ActionPill
                 onClick={openLyricsSheet}
-                icon={<FileText size={18} />}
+                icon={<FileText size={17} />}
                 label="Paroles"
               />
-              <ActionButton
+              <ActionPill
+                onClick={() => setOutputOpen(true)}
+                icon={<Speaker size={17} />}
+                label="Sortie"
+              />
+            </div>
+            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1">
+              <ActionPill
                 onClick={toggleQueue}
                 active={queueOpen}
-                icon={<ListMusic size={18} />}
+                icon={<ListMusic size={17} />}
                 label="File"
               />
-              <ActionButton
-                onClick={() => setOutputOpen(true)}
-                icon={<Speaker size={18} />}
-                label="Sortie"
+              <ActionPill
+                onClick={() => void shareTrackToWhatsApp(currentTrack)}
+                icon={<Share2 size={17} />}
+                label="Partager"
               />
             </div>
           </div>
         </div>
 
         {canFollow && (
-          <section className="mt-2 shrink-0 border-t border-white/10 px-1 pt-5">
+          <section className="mt-2 shrink-0 px-1 pt-5">
             <h2 className="text-[10px] font-semibold uppercase tracking-[0.28em] text-white/40">
               À propos de l'artiste
             </h2>
-            <button
-              type="button"
-              onClick={() => {
-                if (!artistId) return;
-                onClose();
-                onOpenArtist(artistId);
-              }}
-              className="mt-3 flex w-full items-center gap-3 text-left"
-            >
-              <Cover
-                seed={artistId ?? 'mixify'}
-                title={aboutName}
-                imageUrl={artistProfile?.imageUrl ?? currentTrack.artist.imageUrl}
-                rounded="full"
-                className="h-14 w-14 shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 text-[15px] font-semibold text-white">
-                  <span className="truncate">{aboutName}</span>
-                  {(artistProfile?.verified ?? currentTrack.artist.verified) && (
-                    <BadgeCheck
-                      size={15}
-                      className="shrink-0 text-primary"
-                      aria-label="Artiste certifié"
-                    />
-                  )}
-                </p>
-                {aboutMeta && <p className="truncate text-xs text-white/50">{aboutMeta}</p>}
+            <div className="relative mt-3 overflow-hidden rounded-[18px] border border-white/10 bg-gradient-to-br from-primary/15 via-white/[0.04] to-white/[0.02] p-3.5">
+              <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/20 blur-3xl" />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!artistId) return;
+                  onClose();
+                  onOpenArtist(artistId);
+                }}
+                className="relative flex w-full items-center gap-3 text-left"
+              >
+                <Cover
+                  seed={artistId ?? 'mixify'}
+                  title={aboutName}
+                  imageUrl={artistProfile?.imageUrl ?? currentTrack.artist.imageUrl}
+                  rounded="full"
+                  className="h-[52px] w-[52px] shrink-0 border border-white/20"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-[15px] font-semibold text-white">
+                    <span className="truncate">{aboutName}</span>
+                    {(artistProfile?.verified ?? currentTrack.artist.verified) && (
+                      <BadgeCheck
+                        size={15}
+                        className="shrink-0 text-primary"
+                        aria-label="Artiste certifié"
+                      />
+                    )}
+                  </p>
+                  {aboutMeta && <p className="truncate text-xs text-white/50">{aboutMeta}</p>}
+                </div>
+              </button>
+              <div className="relative mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleFollow(currentTrack.artist)}
+                  aria-pressed={isFollow}
+                  className={`h-8 flex-1 rounded-full text-[11px] font-bold transition ${
+                    isFollow
+                      ? 'border border-white/20 text-white/70 hover:border-white/35'
+                      : 'bg-primary text-primary-contrast hover:brightness-105'
+                  }`}
+                >
+                  {isFollow ? 'Abonné' : "S'abonner"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!artistId) return;
+                    onClose();
+                    onOpenArtist(artistId);
+                  }}
+                  className="flex h-8 items-center gap-1 rounded-full border border-white/15 px-3 text-[11px] font-semibold text-white/75 transition hover:border-white/30 hover:text-white"
+                >
+                  Profil <ChevronRight size={13} />
+                </button>
               </div>
-              <ChevronRight size={18} className="shrink-0 text-white/35" />
-            </button>
-            {artistProfile?.bio && (
-              <p className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-white/65">
-                {artistProfile.bio}
-              </p>
-            )}
+              {artistProfile?.bio && (
+                <p className="relative mt-3 line-clamp-3 whitespace-pre-line text-[12px] leading-relaxed text-white/55">
+                  {artistProfile.bio}
+                </p>
+              )}
+            </div>
           </section>
         )}
       </main>
