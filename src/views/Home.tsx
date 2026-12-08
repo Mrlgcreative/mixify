@@ -406,7 +406,7 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
       >
         {hero?.album?.coverUrl || hero?.coverUrl ? (
           <img
-            key={hero?.id ?? 'mixify'}
+            key={`img-${hero?.id ?? 'mixify'}`}
             src={hero.album?.coverUrl ?? hero.coverUrl}
             alt=""
             className="absolute inset-0 h-full w-full animate-hero-fade object-cover"
@@ -450,7 +450,7 @@ export function Home({ onOpenAlbum, onOpenArtist }: HomeProps = {}) {
           )}
         </div>
 
-        <div key={hero?.id ?? 'mixify'} className="absolute inset-x-5 bottom-4 animate-hero-in">
+        <div key={`text-${hero?.id ?? 'mixify'}`} className="absolute inset-x-5 bottom-4 animate-hero-in">
           <p className="truncate text-xs font-medium text-white/75">
             {hero
               ? `${hero.artist.name}${hero.album?.title ? ` · ${hero.album.title}` : ''}`
