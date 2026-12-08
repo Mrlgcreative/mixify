@@ -299,15 +299,7 @@ export default function App() {
         />
 
         {/* Mobile : transparent, le quadrillage du fond (racine) reste visible. */}
-        <main
-          className={`flex min-w-0 flex-1 flex-col overflow-hidden md:rounded-panel md:bg-grid md:bg-panel md:pb-0 ${
-            hasTrack
-              ? compactNav
-                ? 'pb-[calc(80px+env(safe-area-inset-bottom))]' // lecteur compact dans la barre de tabs
-                : 'pb-[calc(104px+64px+env(safe-area-inset-bottom)+16px)]'
-              : 'pb-[calc(72px+env(safe-area-inset-bottom)+12px)]'
-          }`}
-        >
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden md:rounded-panel md:bg-grid md:bg-panel">
           <Header
             view={playlistRoute ? 'library' : view}
             query={query}
@@ -316,7 +308,18 @@ export default function App() {
             onOpenProfile={() => navigate('profile')}
           />
 
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto" onScroll={handleScroll}>
+          {/* Le padding est dans la zone défilante : le contenu passe sous les
+              barres flottantes (tab bar, lecteur) tout en restant atteignable. */}
+          <div
+            className={`scrollbar-thin min-h-0 flex-1 overflow-y-auto md:pb-0 ${
+              hasTrack
+                ? compactNav
+                  ? 'pb-[calc(80px+env(safe-area-inset-bottom))]' // lecteur compact dans la barre de tabs
+                  : 'pb-[calc(104px+64px+env(safe-area-inset-bottom)+16px)]'
+                : 'pb-[calc(72px+env(safe-area-inset-bottom)+12px)]'
+            }`}
+            onScroll={handleScroll}
+          >
             {playlistRoute ? (
               <PlaylistDetail id={playlistRoute} onBack={closePlaylist} />
             ) : albumRoute ? (
