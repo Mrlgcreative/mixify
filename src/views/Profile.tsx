@@ -169,6 +169,7 @@ function Avatar({ user, className = '' }: { user: AuthUser; className?: string }
       seed={user.id}
       title={user.name ?? user.email}
       rounded="full"
+      fallback="profile"
       className={className}
     />
   );
@@ -347,6 +348,7 @@ function PlaylistsTab({
               seed={playlist.id}
               title={playlist.title}
               subtitle={playlist.description}
+              imageUrl={playlist.coverUrl}
               onSelect={() => onSelect(playlist.id)}
             />
           ))}
@@ -499,6 +501,7 @@ function HistoryTab({
                 <Cover
                   seed={entry.track?.id ?? entry.id}
                   title={entry.title}
+                  imageUrl={entry.coverUrl ?? entry.track?.album?.coverUrl ?? entry.track?.coverUrl}
                   className="h-11 w-11 shrink-0 text-xs"
                 />
                 <div className="min-w-0 flex-1">
@@ -649,7 +652,9 @@ function FollowersTab({ onNavigate }: { onNavigate: (view: ViewName) => void }) 
                     <Cover
                       seed={follower.id}
                       title={follower.name}
+                      imageUrl={follower.avatarUrl}
                       rounded="full"
+                      fallback="profile"
                       className="h-10 w-10 text-xs"
                     />
                     <div className="min-w-0 flex-1">
@@ -710,7 +715,9 @@ function FollowersTab({ onNavigate }: { onNavigate: (view: ViewName) => void }) 
                 <Cover
                   seed={artist.id}
                   title={artist.name}
+                  imageUrl={artist.imageUrl}
                   rounded="full"
+                  fallback="profile"
                   className="h-11 w-11 shrink-0 text-xs"
                 />
                 <div className="min-w-0 flex-1">

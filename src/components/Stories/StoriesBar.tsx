@@ -56,6 +56,7 @@ export function StoriesBar() {
               title={group.name}
               imageUrl={group.image}
               rounded="full"
+              fallback="profile"
               className="h-full w-full text-lg"
             />
           </span>

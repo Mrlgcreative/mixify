@@ -12,6 +12,8 @@ interface MediaCardProps {
   playing?: boolean;
   imageUrl?: string;
   verified?: boolean;
+  /** Visuel de repli quand l'image manque. */
+  fallback?: 'logo' | 'profile';
 }
 
 /** Carte d'album / playlist / artiste (grille ou carrousel). */
@@ -25,6 +27,7 @@ export function MediaCard({
   playing = false,
   imageUrl,
   verified = false,
+  fallback,
 }: MediaCardProps) {
   return (
     <div
@@ -48,6 +51,7 @@ export function MediaCard({
           rounded={shape === 'circle' ? 'full' : 'card'}
           className="aspect-square w-full transition-transform duration-300 group-hover:scale-[1.03]"
           imageUrl={imageUrl}
+          fallback={fallback ?? (shape === 'circle' ? 'profile' : 'logo')}
         />
         {onPlay && (
           <button

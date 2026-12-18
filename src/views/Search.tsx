@@ -150,6 +150,7 @@ export function SearchView({ query, onSearch }: SearchViewProps) {
                   subtitle={artist.genres?.slice(0, 2).join(' · ')}
                   shape="circle"
                   imageUrl={artist.imageUrl}
+                  fallback="profile"
                   verified={(artist as any).verified}
                 />
                 <FollowButton artist={artist} />
@@ -192,6 +193,7 @@ export function SearchView({ query, onSearch }: SearchViewProps) {
                 seed={playlist.id}
                 title={playlist.title}
                 subtitle={playlist.description}
+                imageUrl={playlist.coverUrl}
                 onPlay={() => void playTrack(playlist.tracks?.[0], playlist.tracks)}
               />
             ))}

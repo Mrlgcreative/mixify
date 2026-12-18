@@ -1,11 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="title">
-  <title id="title">Mixify favicon</title>
-  <rect width="32" height="32" rx="7" fill="#F3C24B"/>
-  <g transform="translate(3.5 3.5) scale(0.09765625)">
-  <g fill="#0A0A0B">
-    <rect x="24" y="72" width="48" height="112" rx="24"/>
-    <rect x="104" y="40" width="48" height="176" rx="24"/>
-    <rect x="184" y="60" width="48" height="136" rx="24"/>
-  </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-labelledby="title">
+  <title id="title">Mixify</title>
+  <rect width="100" height="100" rx="22.5" fill="#F3C24B"/>
+  <g fill="#0A0A0B" transform="translate(19 19) scale(.62)"><rect x="0" y="20" width="20" height="60" rx="10"/><rect x="40" y="0" width="20" height="100" rx="10"/><rect x="80" y="10" width="20" height="80" rx="10"/></g>
 </svg>

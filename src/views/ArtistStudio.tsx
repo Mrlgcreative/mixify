@@ -261,6 +261,7 @@ function Overview({
               seed={artist.id}
               title={artist.name}
               rounded="full"
+              fallback="profile"
               className="h-24 w-24 shrink-0 border-4 border-panel text-2xl"
             />
           )}

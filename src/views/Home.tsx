@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Music, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 
 import { Carousel } from '../components/common/Carousel';
 import { Cover } from '../components/common/Cover';
 import { ErrorState } from '../components/common/ErrorState';
 import { MediaCard } from '../components/common/MediaCard';
+import { LogoMark } from '../components/Logo/Logo';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useHistory, useHomeFeed, useMixes } from '../hooks/useMusicApi';
 import { StoriesBar } from '../components/Stories/StoriesBar';
@@ -39,6 +40,7 @@ function ShelfRow({ shelf, onOpenAlbum, onOpenArtist }: ShelfProps & HomeProps) 
               title={item.title}
               subtitle={item.artist.name}
               playing={active && isPlaying}
+              imageUrl={item.album?.coverUrl ?? item.coverUrl}
               onPlay={() => (active ? void toggle() : void playTrack(item, context))}
             />
           );
@@ -50,6 +52,7 @@ function ShelfRow({ shelf, onOpenAlbum, onOpenArtist }: ShelfProps & HomeProps) 
               seed={item.id}
               title={item.title}
               subtitle={item.description ?? `${item.tracks.length} titres`}
+              imageUrl={item.coverUrl}
               onPlay={() => void playTrack(item.tracks[0], item.tracks)}
             />
           );
@@ -61,6 +64,7 @@ function ShelfRow({ shelf, onOpenAlbum, onOpenArtist }: ShelfProps & HomeProps) 
               seed={item.id}
               title={item.title}
               subtitle={`${item.year ?? ''} ${item.artist?.name ?? ''}`.trim()}
+              imageUrl={item.coverUrl}
               onSelect={onOpenAlbum ? () => onOpenAlbum(item.id) : undefined}
             />
           );
@@ -75,6 +79,7 @@ function ShelfRow({ shelf, onOpenAlbum, onOpenArtist }: ShelfProps & HomeProps) 
               shape="circle"
               onSelect={onOpenArtist ? () => onOpenArtist(item.id) : undefined}
               imageUrl={item.imageUrl}
+              fallback="profile"
               verified={(item as any).verified}
             />
           );
@@ -145,7 +150,9 @@ function UpcomingRow({ shelf }: { shelf: Shelf }) {
             {item.coverUrl ? (
               <img src={item.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-card" />
+              <div className="absolute inset-0 flex items-center justify-center bg-primary text-primary-contrast">
+                <LogoMark className="h-[42%] w-[42%]" />
+              </div>
             )}
             <div className="absolute inset-0 bg-gradient-to-r from-[#070708]/95 via-[#070708]/70 to-[#070708]/10" />
             <div className="absolute right-3 top-3 rounded-full border border-primary/50 bg-black/50 px-3 py-1.5 text-[11px] font-bold text-primary backdrop-blur">
@@ -218,23 +225,16 @@ function Shortcut({ track, queue }: { track: Track; queue: Track[] }) {
       type="button"
       onClick={() => (active ? void toggle() : void playTrack(track, queue))}
       aria-label={`${active && isPlaying ? 'Pause' : 'Lire'} ${track.title}`}
-      className="group relative flex h-[60px] items-center gap-3 overflow-hidden rounded-card border border-white/10 pr-2.5 text-left transition hover:border-primary/40"
+      className="group relative flex h-[60px] items-center gap-3 overflow-hidden rounded-card border border-white/10 bg-card pr-2.5 text-left transition hover:border-primary/40"
       style={
         coverUrl
           ? { backgroundImage: `url(${coverUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
           : undefined
       }
     >
-      {!coverUrl && (
-        <span className="absolute inset-0 bg-gradient-to-br from-primary/25 via-card to-panel" />
-      )}
       <span className="absolute inset-0 bg-gradient-to-r from-[#070708]/95 via-[#070708]/60 to-[#070708]/25 transition group-hover:to-[#070708]/45" />
       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-white/15 bg-white/[0.08] shadow-[0_6px_14px_rgba(0,0,0,0.4)]">
-        {coverUrl ? (
-          <Cover seed={track.id} title={track.title} imageUrl={coverUrl} className="h-full w-full text-xs" />
-        ) : (
-          <Music size={16} className="text-primary/70" />
-        )}
+        <Cover seed={track.id} title={track.title} imageUrl={coverUrl} className="h-full w-full text-xs" />
       </span>
       <span className="relative min-w-0 flex-1">
         <span className="block truncate text-xs font-semibold text-white sm:text-[13px]">

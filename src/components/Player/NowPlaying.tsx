@@ -389,6 +389,7 @@ export function NowPlaying({ open, onClose, onOpenArtist }: NowPlayingProps) {
                   title={aboutName}
                   imageUrl={artistProfile?.imageUrl ?? currentTrack.artist.imageUrl}
                   rounded="full"
+                  fallback="profile"
                   className="h-[52px] w-[52px] shrink-0 border border-white/20"
                 />
                 <div className="min-w-0 flex-1">

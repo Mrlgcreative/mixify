@@ -8,30 +8,72 @@ interface LogoProps {
   wordmark?: string;
 }
 
+/** Symbole « La Mesure » : trois capsules sur une grille de 100. */
+const CAPSULES = [
+  { x: 0, y: 20, height: 60 },
+  { x: 40, y: 0, height: 100 },
+  { x: 80, y: 10, height: 80 },
+] as const;
+
+/** Symbole seul, à la couleur du texte courant. */
+export function LogoMark({ size, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      role="img"
+      aria-label="Mixify"
+      fill="currentColor"
+      className={className}
+    >
+      {CAPSULES.map((capsule) => (
+        <rect
+          key={capsule.x}
+          x={capsule.x}
+          y={capsule.y}
+          width="20"
+          height={capsule.height}
+          rx="10"
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** Mot-symbole : le « x » est le seul or de la marque. */
+function Wordmark({ text }: { text: string }) {
+  const index = text.indexOf('x');
+  if (index < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, index)}
+      <span className="text-primary">{text[index]}</span>
+      {text.slice(index + 1)}
+    </>
+  );
+}
+
 /**
- * Symbole Mixify : trois barres d'égaliseur centrées sur un même axe.
- * Les barres suivent `--primary` : changer la couleur d'accent re-teinte
- * la marque, sans rebuild. Même géométrie que l'icône et le mobile.
+ * Logo Mixify : la marque suit la couleur du texte (jamais l'accent), le
+ * mot-symbole reste en minuscules avec son « x » en or.
  */
 export function Logo({ size = 30, withWordmark = true, wordmark }: LogoProps) {
   return (
-    <div className="flex items-center gap-2.5 select-none">
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 256 256"
-        role="img"
-        aria-label="Mixify"
-        className="shrink-0"
-      >
-        <g fill="rgb(var(--primary))">
-          <rect x="24" y="72" width="48" height="112" rx="24" />
-          <rect x="104" y="40" width="48" height="176" rx="24" />
-          <rect x="184" y="60" width="48" height="136" rx="24" />
-        </g>
-      </svg>
+    <div className="flex select-none items-center" style={{ gap: size * 0.25 }}>
+      <LogoMark size={size} className="shrink-0 text-text" />
       {withWordmark && (
-        <span className="text-lg font-bold tracking-tight text-white">{wordmark ?? theme.logo.wordmark}</span>
+        <span
+          className="font-bold text-text"
+          style={{
+            fontSize: size,
+            letterSpacing: '-0.045em',
+            lineHeight: 0.9,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <Wordmark text={wordmark ?? theme.logo.wordmark} />
+        </span>
       )}
     </div>
   );

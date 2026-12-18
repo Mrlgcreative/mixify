@@ -127,7 +127,12 @@ export function MixView() {
                         : 'border-line bg-card hover:border-line hover:bg-elevated'
                     }`}
                   >
-                    <Cover seed={playlist.id} title={playlist.title} className="h-12 w-12 shrink-0 text-sm" />
+                    <Cover
+                      seed={playlist.id}
+                      title={playlist.title}
+                      imageUrl={playlist.coverUrl}
+                      className="h-12 w-12 shrink-0 text-sm"
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-white">{playlist.title}</span>
                       <span className="block truncate text-xs text-muted">{playlist.description ?? ''}</span>

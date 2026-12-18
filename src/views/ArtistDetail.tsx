@@ -1,5 +1,6 @@
 import { BadgeCheck, ChevronLeft, Play } from 'lucide-react';
 
+import { Cover } from '../components/common/Cover';
 import { ErrorState } from '../components/common/ErrorState';
 import { Skeleton, SkeletonCard, SkeletonTrackRow } from '../components/common/Skeleton';
 import { TrackList } from '../components/common/TrackList';
@@ -96,9 +97,14 @@ export function ArtistDetail({ artistId, onBack }: ArtistDetailProps) {
       </button>
 
       <div className="flex flex-wrap items-end gap-6">
-        <div className="flex h-48 w-48 items-center justify-center rounded-full bg-gradient-to-br from-white/10 to-card text-4xl font-bold text-white/60">
-          {artist.name.slice(0, 2).toUpperCase()}
-        </div>
+        <Cover
+          seed={artist.id}
+          title={artist.name}
+          imageUrl={artist.imageUrl}
+          rounded="full"
+          fallback="profile"
+          className="h-48 w-48 shrink-0 text-4xl"
+        />
         <div>
           <p className="text-xs uppercase tracking-wider text-muted">Artiste</p>
           <div className="mt-2 flex items-center gap-2">

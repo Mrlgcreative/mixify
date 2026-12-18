@@ -10,6 +10,7 @@ import {
   MessageCircle,
   MessageSquare,
   Music2,
+  Video,
   X,
 } from 'lucide-react';
 
@@ -22,6 +23,7 @@ import {
   trackShareUrl,
   whatsAppShareLink,
 } from '../../utils/share';
+import { generateShareVideo, shareVideoFile } from '../../utils/shareVideo';
 import type { Track } from '../../types/music';
 
 type ShareTarget =
@@ -32,7 +34,8 @@ type ShareTarget =
   | 'tiktok'
   | 'snapchat'
   | 'instagram'
-  | 'story';
+  | 'story'
+  | 'video';
 
 /** Mêmes options que la feuille de partage mobile. */
 const TILES: Array<{ id: ShareTarget; label: string; icon: typeof Link2 }> = [
@@ -44,6 +47,7 @@ const TILES: Array<{ id: ShareTarget; label: string; icon: typeof Link2 }> = [
   { id: 'snapchat', label: 'Snapchat', icon: Ghost },
   { id: 'instagram', label: 'Instagram', icon: Instagram },
   { id: 'story', label: 'Story Instagram', icon: Camera },
+  { id: 'video', label: 'Extrait vidéo', icon: Video },
 ];
 
 async function copyText(text: string): Promise<boolean> {
@@ -106,11 +110,13 @@ export function ShareSheet() {
   const close = useShare((s) => s.close);
   const toast = useToast();
   const [busy, setBusy] = useState<ShareTarget | null>(null);
+  const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setCopied(false);
     setBusy(null);
+    setProgress(0);
     if (!track) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
@@ -123,13 +129,10 @@ export function ShareSheet() {
 
   const url = trackShareUrl(track);
 
-  const copyLink = async () => {
-    if (await copyText(url)) {
-      setCopied(true);
-      toast.success('Lien copié');
-    } else {
-      toast.error('Copie impossible dans ce navigateur');
-    }
+  const copyLink = async (): Promise<boolean> => {
+    const ok = await copyText(url);
+    if (ok) setCopied(true);
+    return ok;
   };
 
   const run = async (target: ShareTarget) => {
@@ -138,7 +141,8 @@ export function ShareSheet() {
     try {
       switch (target) {
         case 'copy':
-          await copyLink();
+          if (await copyLink()) toast.success('Lien copié');
+          else toast.error('Copie impossible dans ce navigateur');
           break;
         case 'whatsapp':
         case 'status': {
@@ -151,16 +155,28 @@ export function ShareSheet() {
           break;
         case 'story':
           if (!(await shareStory(track))) {
-            await copyLink();
-            toast.info('Lien copié : colle-le dans ta story');
+            if (await copyLink()) toast.info('Lien copié : colle-le dans ta story');
+            else toast.error('Copie impossible dans ce navigateur');
           }
           break;
+        case 'video': {
+          setProgress(0);
+          const video = await generateShareVideo(track, setProgress);
+          if (!video) {
+            toast.error('Extrait vidéo impossible sur ce navigateur');
+            return;
+          }
+          const outcome = await shareVideoFile(track, video);
+          if (outcome === 'downloaded') toast.success('Vidéo téléchargée');
+          else if (outcome === 'shared') toast.success('Vidéo partagée');
+          break;
+        }
         default: {
           // TikTok, Snapchat, Instagram : la feuille système du téléphone si
           // elle existe, sinon on copie le lien à coller dans l'app.
           if (!(await shareSystem(track))) {
-            await copyLink();
-            toast.info('Lien copié : colle-le dans l’application');
+            if (await copyLink()) toast.info('Lien copié : colle-le dans l’application');
+            else toast.error('Copie impossible dans ce navigateur');
           }
         }
       }
@@ -250,6 +266,13 @@ export function ShareSheet() {
             </button>
           ))}
         </div>
+
+        {busy === 'video' && (
+          <p className="mt-2 flex items-center gap-2 text-[11px] text-muted" aria-live="polite">
+            <Loader2 size={12} className="animate-spin" />
+            Génération de l’extrait vidéo… {Math.round(progress * 100)}%
+          </p>
+        )}
       </div>
     </div>
   );

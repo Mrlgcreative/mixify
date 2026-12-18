@@ -115,7 +115,7 @@ export function Header({
                     onClick={() => applySuggestion(artist.name)}
                     className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-elevated"
                   >
-                    <Cover seed={artist.id} title={artist.name} className="h-10 w-10 rounded-full" imageUrl={artist.imageUrl} />
+                    <Cover seed={artist.id} title={artist.name} rounded="full" fallback="profile" className="h-10 w-10 rounded-full" imageUrl={artist.imageUrl} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-white">{artist.name}</p>
                       <p className="truncate text-xs text-muted">Artiste</p>

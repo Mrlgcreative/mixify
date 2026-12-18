@@ -25,20 +25,20 @@ export default {
         danger: rgb('danger'),
       },
       borderRadius: {
-        card: '8px',
-        panel: '12px',
+        card: 'var(--radius-card)',
+        panel: 'var(--radius-panel)',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Satoshi', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       boxShadow: {
-        glow: '0 0 24px rgb(var(--primary) / 0.45)',
-        card: '0 8px 24px rgb(0 0 0 / 0.45)',
+        glow: 'none',
+        card: 'none',
       },
       keyframes: {
         'neon-pulse': {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgb(var(--primary) / 0.55)' },
-          '50%': { boxShadow: '0 0 18px 4px rgb(var(--primary) / 0.75)' },
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.6' },
         },
         'equalizer': {
           '0%, 100%': { transform: 'scaleY(0.35)' },

@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronLeft, Heart, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 
 import { api } from '../api/musicApi';
 import { listDownloads, onDownloadsChange } from '../audio/offline';
 import { ErrorState } from '../components/common/ErrorState';
+import { LogoMark } from '../components/Logo/Logo';
 import { MediaCard } from '../components/common/MediaCard';
 import { useConfirm } from '../components/common/ConfirmDialog';
 import { Skeleton, SkeletonCard } from '../components/common/Skeleton';
@@ -147,8 +148,8 @@ function LibraryMain({ onSelect }: { onSelect: (id: string) => void }) {
         </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-[280px_1fr]">
-          <div className="flex h-40 items-center justify-center rounded-card bg-gradient-to-br from-primary/30 to-card">
-            <Heart size={48} className="text-white/80" fill="currentColor" />
+          <div className="flex h-40 items-center justify-center rounded-card bg-primary text-primary-contrast">
+            <LogoMark className="h-[42%] w-[42%]" />
           </div>
           {data.liked.length > 0 ? (
             <TrackList tracks={data.liked} />
@@ -212,6 +213,7 @@ function LibraryMain({ onSelect }: { onSelect: (id: string) => void }) {
                 seed={playlistItem.id}
                 title={playlistItem.title}
                 subtitle={playlistItem.description}
+                imageUrl={playlistItem.coverUrl}
                 onSelect={() => onSelect(playlistItem.id)}
               />
             ))}

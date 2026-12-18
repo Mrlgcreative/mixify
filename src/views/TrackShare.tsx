@@ -29,14 +29,14 @@ export function TrackShareView({ id }: { id: string }) {
   }, [id]);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-bg p-6 text-white">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-bg p-6 text-text">
       {missing ? (
         <p className="text-muted">Ce morceau n’est plus disponible.</p>
       ) : !track ? (
         <Loader2 size={20} className="animate-spin text-muted" />
       ) : (
         <article className="flex w-full max-w-sm flex-col items-center gap-5">
-          <div className="pochette relative aspect-square w-full overflow-hidden rounded-panel bg-elevated shadow-card">
+          <div className="relative aspect-square w-full overflow-hidden rounded-panel border border-line bg-card">
             {track.cover_url ? (
               <img
                 src={track.cover_url}
@@ -44,26 +44,23 @@ export function TrackShareView({ id }: { id: string }) {
                 className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (
-              <div
+              <img
+                src="/icon-512.png"
+                alt=""
                 aria-hidden="true"
-                className="absolute inset-0 bg-[radial-gradient(circle_at_30%_25%,rgba(243,194,75,0.35),transparent_45%),linear-gradient(145deg,#2a2417_0%,#141414_100%)]"
+                className="absolute inset-0 h-full w-full object-cover"
               />
             )}
 
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.97)_0%,rgba(0,0,0,0.59)_22%,rgba(0,0,0,0.16)_45%,transparent_65%)]"
-            />
-
-            <div className="absolute inset-x-0 bottom-0 flex flex-col items-start p-5 text-left sm:p-6">
-              <h1 className="max-w-full break-words text-balance text-3xl font-extrabold leading-[1.05] tracking-tight text-white drop-shadow-sm">
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-start bg-bg p-5 text-left sm:p-6">
+              <h1 className="max-w-full break-words text-balance text-3xl font-bold leading-[1.05] tracking-tight text-text">
                 {track.title}
               </h1>
-              <p className="mt-2 max-w-full text-base font-semibold text-white/80">
+              <p className="mt-2 max-w-full text-base font-medium text-subtle">
                 {track.artiste ?? 'Artiste Mixify'}
               </p>
               {track.album ? (
-                <p className="mt-0.5 max-w-full text-xs font-medium text-white/50">{track.album}</p>
+                <p className="mt-0.5 max-w-full text-xs font-medium text-muted">{track.album}</p>
               ) : null}
               <div className="mt-4">
                 <Logo size={18} />
@@ -77,7 +74,10 @@ export function TrackShareView({ id }: { id: string }) {
             <p className="text-sm text-muted">Aucun fichier audio disponible.</p>
           )}
 
-          <a href="/" className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-contrast">
+          <a
+            href="/"
+            className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-contrast"
+          >
             Écouter sur Mixify
           </a>
         </article>

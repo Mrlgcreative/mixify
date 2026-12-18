@@ -1,5 +1,6 @@
 import { ChevronLeft, Play } from 'lucide-react';
 
+import { Cover } from '../components/common/Cover';
 import { ErrorState } from '../components/common/ErrorState';
 import { Skeleton, SkeletonTrackRow } from '../components/common/Skeleton';
 import { TrackList } from '../components/common/TrackList';
@@ -85,16 +86,13 @@ export function AlbumDetail({ albumId, onBack }: AlbumDetailProps) {
       </button>
 
       <div className="flex flex-wrap items-end gap-6">
-        <div
-          className="flex h-48 w-48 items-center justify-center rounded-panel bg-gradient-to-br from-white/10 to-card text-4xl font-bold text-white/60"
-          style={
-            album.coverUrl
-              ? { backgroundImage: `url(${album.coverUrl})`, backgroundSize: 'cover' }
-              : undefined
-          }
-        >
-          {!album.coverUrl && album.title.slice(0, 2).toUpperCase()}
-        </div>
+        <Cover
+          seed={album.id}
+          title={album.title}
+          imageUrl={album.coverUrl}
+          className="h-48 w-48 shrink-0 text-4xl"
+          rounded="panel"
+        />
         <div>
           <p className="text-xs uppercase tracking-wider text-muted">Album</p>
           <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">{album.title}</h1>

@@ -8,7 +8,7 @@
  */
 
 export interface ThemeColors {
-  /** Couleur d'accentuation (boutons, barres actives, dégradés néon). */
+  /** Couleur d'accentuation (boutons, barres actives, accent de marque). */
   primary: string;
   /** Couleur de texte posée sur `primary`. */
   primaryContrast: string;
@@ -41,22 +41,22 @@ export interface Theme {
 
 export const theme: Theme = {
   colors: {
-    // Or du drapeau congolais : chaleureux, lisible sur fond sombre.
+    // Or Congo : accent uniquement, jamais une surface de texte.
     primary: '#F3C24B',
-    primaryContrast: '#1A1204',
+    primaryContrast: '#0A0A0B',
     bg: '#0A0A0B',
     panel: '#111113',
-    card: '#17171A',
-    elevated: '#232327',
-    line: '#2D2D32',
-    subtle: '#C7C7CC',
-    text: '#FFFFFF',
-    muted: '#8E8E93',
+    card: '#111113',
+    elevated: '#1C1C1F',
+    line: '#2A2A2E',
+    subtle: '#C9C5BC',
+    text: '#F5F1E8',
+    muted: '#8E8B84',
     danger: '#E5484D',
   },
   radius: { card: 10, panel: 16 },
-  fonts: { sans: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
-  logo: { wordmark: 'Mixify' },
+  fonts: { sans: "'Satoshi', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
+  logo: { wordmark: 'mixify' },
 };
 
 /** Palette de couleurs d'accent proposée dans les réglages. */

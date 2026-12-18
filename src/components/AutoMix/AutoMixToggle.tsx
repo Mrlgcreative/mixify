@@ -37,7 +37,7 @@ export function MixingBadge() {
 
 /**
  * Bascule AutoMix du lecteur : Off ↔ AutoMix (le Crossfade reste un choix des
- * paramètres). Activée : dégradé néon + halo pulsé.
+ * paramètres). Activée : aplat or, texte encre.
  */
 export function AutoMixToggle() {
   const transitionStyle = usePlayer((s) => s.transitionStyle);
@@ -58,7 +58,7 @@ export function AutoMixToggle() {
       }
       className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
         active
-          ? 'animate-neon-pulse border-transparent bg-neon text-white'
+          ? 'animate-neon-pulse border-transparent bg-neon text-primary-contrast'
           : 'border-line bg-elevated text-subtle hover:text-white'
       }`}
     >

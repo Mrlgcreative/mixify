@@ -246,6 +246,7 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
               title={story.artistName}
               imageUrl={story.artistImage}
               rounded="full"
+              fallback="profile"
               className="h-9 w-9 flex-none text-xs"
             />
             <div className="min-w-0">
