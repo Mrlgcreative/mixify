@@ -1,56 +1,76 @@
-import { useRef } from 'react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-interface CarouselProps {
+import { t } from '../../i18n';
+import { IconButton } from '../ui/ui';
+
+/** Section de l'accueil : titre, lien facultatif, puis contenu. */
+export function Section({
+  title,
+  action,
+  onAction,
+  extra,
+  children,
+}: {
   title: string;
-  subtitle?: string;
+  action?: string;
+  onAction?: () => void;
+  extra?: ReactNode;
   children: ReactNode;
+}) {
+  return (
+    <section className="mt-8 px-4 md:px-7">
+      <header className="mb-3.5 flex min-h-[32px] items-center gap-3">
+        <h2 className="min-w-0 flex-1 text-xl font-black text-text md:text-[22px]">{title}</h2>
+        {action && onAction && (
+          <button
+            type="button"
+            onClick={onAction}
+            className="shrink-0 rounded text-sm font-bold text-muted transition hover:text-text"
+          >
+            {action}
+          </button>
+        )}
+        {extra}
+      </header>
+      {children}
+    </section>
+  );
 }
 
-/** Rayon horizontal avec flèches de navigation (header sticky). */
-export function Carousel({ title, subtitle, children }: CarouselProps) {
-  const scroller = useRef<HTMLDivElement>(null);
-
-  const scrollByPage = (direction: -1 | 1) => {
-    const el = scroller.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * Math.max(240, el.clientWidth * 0.8), behavior: 'smooth' });
-  };
-
+/** Rangée à faire défiler ; les flèches aident à la souris. */
+export function Carousel({
+  title,
+  action,
+  onAction,
+  children,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+  children: ReactNode;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const move = (direction: -1 | 1) =>
+    row.current?.scrollBy({ left: direction * row.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
-    <section className="mb-8">
-      <header className="mb-3 flex items-end justify-between gap-4 px-1">
-        <div>
-          <h2 className="text-xl font-bold text-white hover:underline">{title}</h2>
-          {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
-        </div>
-        <button
-          type="button"
-          onClick={() => scrollByPage(1)}
-          className="rounded-full bg-black/40 p-1.5 text-muted transition hover:text-white"
-          aria-label="Faire défiler vers la droite"
-        >
-          <ChevronRight size={18} />
-        </button>
-      </header>
-
-      <div className="relative">
-        <div
-          ref={scroller}
-          className="scrollbar-thin flex gap-4 overflow-x-auto scroll-smooth pb-2"
-        >
-          {children}
-        </div>
-        <button
-          type="button"
-          onClick={() => scrollByPage(-1)}
-          className="absolute -left-3 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/70 p-2 text-white shadow-card transition hover:scale-105 md:block"
-          aria-label="Faire défiler vers la gauche"
-        >
-          <ChevronLeft size={18} />
-        </button>
+    <Section
+      title={title}
+      action={action}
+      onAction={onAction}
+      extra={
+        <span className="-mr-2 hidden md:[@media(hover:hover)]:flex">
+          <IconButton icon={ChevronLeft} label={t('Faire défiler vers la gauche')} onClick={() => move(-1)} />
+          <IconButton icon={ChevronRight} label={t('Faire défiler vers la droite')} onClick={() => move(1)} />
+        </span>
+      }
+    >
+      <div
+        ref={row}
+        className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 md:-mx-7 md:px-7"
+      >
+        {children}
       </div>
-    </section>
+    </Section>
   );
 }

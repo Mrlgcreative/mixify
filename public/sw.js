@@ -3,10 +3,24 @@
  * Les titres téléchargés vivent dans le cache « mixify-audio-v1 »
  * (voir src/audio/offline.ts), pas ici.
  */
-const SHELL = 'mixify-shell-v1';
+const SHELL = 'mixify-shell-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// Une nouvelle version remplace l'ancienne coque (logo, icônes) ; l'audio reste.
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith('mixify-shell-') && key !== SHELL)
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;

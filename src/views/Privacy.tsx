@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 
+import { Logo } from '../components/Logo/Logo';
+import { t } from '../i18n';
+
 /** Adresse de contact, surchargeable au build (`VITE_PRIVACY_EMAIL`). */
 const CONTACT = import.meta.env.VITE_PRIVACY_EMAIL || 'privacy@mixify.imasomo.com';
 
@@ -8,23 +11,20 @@ export function PrivacyView() {
   return (
     <main className="scrollbar-thin h-full overflow-y-auto bg-bg text-text">
       <div className="mx-auto max-w-3xl px-5 py-10 md:px-6 md:py-14">
-        <a
-          href="/"
-          className="text-xs font-semibold uppercase tracking-[0.3em] text-primary transition hover:text-white"
-        >
-          Mixify
+        <a href="/" aria-label={t('Revenir à Mixify')} className="inline-block">
+          <Logo height={46} />
         </a>
 
-        <h1 className="mt-6 text-3xl font-extrabold tracking-tight md:text-4xl">
-          Politique de confidentialité
+        <h1 className="mt-8 text-[34px] font-black leading-tight md:text-[44px]">
+          {t('Politique de confidentialité')}
         </h1>
-        <p className="mt-2 text-sm text-muted">Dernière mise à jour : 2 novembre 2026</p>
+        <p className="mt-2 text-sm text-muted">{t('Dernière mise à jour : 2 novembre 2026')}</p>
 
         <p className="mt-6 leading-7 text-subtle">
           Cette politique décrit les données traitées lorsque tu utilises l’application Mixify et
           les services associés. Mixify est le responsable du traitement. Pour toute question sur
           tes données, écris à{' '}
-          <a className="text-primary underline" href={`mailto:${CONTACT}`}>
+          <a className="text-accent-text underline" href={`mailto:${CONTACT}`}>
             {CONTACT}
           </a>
           .
@@ -124,7 +124,7 @@ export function PrivacyView() {
             Tu peux demander l’accès à tes données, leur rectification, leur effacement, une copie
             portable de celles que tu nous as fournies, ou t’opposer à un traitement. Une demande
             s’envoie à{' '}
-            <a className="text-primary underline" href={`mailto:${CONTACT}`}>
+            <a className="text-accent-text underline" href={`mailto:${CONTACT}`}>
               {CONTACT}
             </a>{' '}
             depuis l’adresse du compte ; nous répondons dans un délai de 30 jours.
@@ -149,7 +149,7 @@ export function PrivacyView() {
         <Section title="Contact">
           <p>
             Pour toute question ou demande relative à la confidentialité :{' '}
-            <a className="text-primary underline" href={`mailto:${CONTACT}`}>
+            <a className="text-accent-text underline" href={`mailto:${CONTACT}`}>
               {CONTACT}
             </a>
             .
@@ -162,8 +162,8 @@ export function PrivacyView() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-9">
-      <h2 className="text-xl font-bold text-white">{title}</h2>
+    <section className="mt-10">
+      <h2 className="text-[22px] font-black text-text">{title}</h2>
       <div className="mt-3 space-y-3 leading-7 text-subtle">{children}</div>
     </section>
   );

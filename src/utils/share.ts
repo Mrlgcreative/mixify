@@ -1,19 +1,13 @@
-import { api } from '../api/musicApi';
 import type { Track } from '../types/music';
+import { trackLabel } from './trackLabel';
 
 /**
- * Lien WhatsApp pré-rempli avec le titre et le fichier audio : c'est ainsi que
- * la musique circule localement (le destinataire écoute sans installer l'app).
- * Si l'URL audio n'est pas disponible, on retombe sur le lien du site.
+ * Lien WhatsApp pré-rempli : titre, artiste et page de partage. Jamais le
+ * fichier audio : la page fait écouter un extrait, la suite est dans Mixify.
  */
-export async function whatsAppShareLink(track: Track): Promise<string> {
-  let target = window.location.origin;
-  try {
-    target = await api.getStreamUrl(track);
-  } catch {
-    /* flux introuvable : on partage au moins le lien de l'application */
-  }
-  const text = `${track.title} — ${track.artist.name} sur Mixify\n${target}`;
+export function whatsAppShareLink(track: Track): string {
+  const { title, artist } = trackLabel(track);
+  const text = `${title} — ${artist} sur Mixify\n${trackShareUrl(track)}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -24,5 +18,15 @@ export function trackShareUrl(track: Track): string {
 
 /** Texte de partage commun aux applications : titre, artiste, lien. */
 export function trackShareMessage(track: Track): string {
-  return `${track.title} • ${track.artist.name} sur Mixify\n${trackShareUrl(track)}`;
+  const { title, artist } = trackLabel(track);
+  return `${title} • ${artist} sur Mixify\n${trackShareUrl(track)}`;
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }

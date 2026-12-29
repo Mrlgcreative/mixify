@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Loader2 } from 'lucide-react';
+import { Bell, Loader2 } from 'lucide-react';
 
 import {
   markAllNotificationsRead,
@@ -8,6 +8,8 @@ import {
   type AppNotification,
 } from '../../api/musicApi';
 import { useAuthStore } from '../../store/authStore';
+import { t } from '../../i18n';
+import { timeAgo } from '../../utils/format';
 
 /** Cloche desktop/mobile : affiche les 20 notifications in-app les plus récentes. */
 export function NotificationBell() {
@@ -28,7 +30,7 @@ export function NotificationBell() {
       setItems(page.notifications);
       setUnreadCount(page.unreadCount);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Notifications indisponibles');
+      setError(cause instanceof Error ? cause.message : t('Notifications indisponibles'));
     } finally {
       setLoading(false);
     }
@@ -44,8 +46,13 @@ export function NotificationBell() {
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
     window.addEventListener('pointerdown', onPointerDown);
-    return () => window.removeEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   if (!user) return null;
@@ -66,7 +73,7 @@ export function NotificationBell() {
   };
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    <div ref={rootRef} className="shrink-0 md:relative">
       <button
         type="button"
         onClick={() => {
@@ -74,83 +81,77 @@ export function NotificationBell() {
           if (!open) void load();
         }}
         aria-expanded={open}
-        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} non lues` : 'Notifications'}
-        className="relative rounded-full p-2 text-muted transition hover:bg-elevated hover:text-white"
+        aria-label={
+          unreadCount > 0
+            ? t('Notifications, {n} non lues', { n: unreadCount })
+            : t('Notifications')
+        }
+        title={t('Notifications')}
+        className="relative flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-elevated"
       >
-        <Bell size={18} />
-        {unreadCount > 0 ? (
-          <span className="absolute right-0 top-0 min-w-4 rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-contrast">
+        <Bell size={20} />
+        {unreadCount > 0 && (
+          <span className="absolute right-0.5 top-0.5 min-w-[17px] rounded-full bg-primary px-1 text-center text-[11px] font-bold leading-[17px] text-primary-contrast">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
-        ) : null}
+        )}
       </button>
 
-      {open ? (
-        <div className="absolute right-0 top-12 z-40 w-[min(100vw-2rem,380px)] overflow-hidden rounded-panel border border-line bg-panel shadow-card">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <p className="text-sm font-bold text-white">Notifications</p>
-            {unreadCount > 0 ? (
+      {open && (
+        <section
+          aria-label={t('Notifications')}
+          className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)+60px)] z-[60] rounded-[14px] bg-elevated p-2 text-text shadow-[0_16px_40px_rgba(0,0,0,0.45)] ring-1 ring-line md:inset-x-auto md:right-0 md:top-12 md:w-[390px]"
+        >
+          <header className="flex items-center justify-between px-2.5 pb-1 pt-2">
+            <h2 className="text-xl font-black">{t('Notifications')}</h2>
+            {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => void markAll()}
-                className="flex items-center gap-1 text-xs font-medium text-subtle hover:text-white"
+                className="rounded text-[13px] font-bold text-accent-text hover:underline"
               >
-                <CheckCheck size={14} />
-                Tout marquer lu
+                {t('Tout marquer lu')}
               </button>
-            ) : null}
-          </div>
-
-          <div className="max-h-96 overflow-y-auto">
+            )}
+          </header>
+          <div className="scrollbar-thin max-h-[min(440px,60vh)] overflow-y-auto">
             {loading && items.length === 0 ? (
-              <p className="flex items-center justify-center gap-2 p-6 text-sm text-muted">
-                <Loader2 size={16} className="animate-spin" />
-                Chargement…
+              <p className="flex justify-center p-8 text-muted">
+                <Loader2 size={18} className="animate-spin" aria-label={t('Chargement…')} />
               </p>
-            ) : error ? (
-              <p className="p-4 text-sm text-muted">{error}</p>
-            ) : items.length === 0 ? (
-              <p className="p-4 text-sm text-muted">Aucune notification pour l’instant.</p>
+            ) : error || items.length === 0 ? (
+              <p className="px-2.5 pb-5 pt-3 text-[15px] text-muted">
+                {error ?? t('Aucune notification pour l’instant.')}
+              </p>
             ) : (
-              <ul className="divide-y divide-line">
+              <ul>
                 {items.map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
                       onClick={() => void markOne(item)}
-                      className={`w-full px-4 py-3 text-left transition hover:bg-elevated ${
-                        item.read ? '' : 'bg-white/[0.03]'
-                      }`}
+                      className="flex w-full items-center gap-3 rounded-card px-2.5 py-2.5 text-left transition hover:bg-line"
                     >
-                      <span className="flex items-baseline gap-2">
-                        {item.read ? (
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-line" aria-hidden="true" />
-                        ) : (
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold leading-snug">{item.title}</span>
+                        {item.body && (
+                          <span className="mt-0.5 block text-sm leading-snug text-subtle">{item.body}</span>
                         )}
-                        <span className="min-w-0 flex-1 text-sm font-semibold text-white">{item.title}</span>
+                        {item.createdAt && (
+                          <time className="mt-1 block text-[13px] text-muted">{timeAgo(item.createdAt)}</time>
+                        )}
                       </span>
-                      {item.body ? (
-                        <span className="mt-1 block pl-3.5 text-xs leading-5 text-subtle">{item.body}</span>
-                      ) : null}
-                      {item.createdAt ? (
-                        <time className="mt-1.5 block pl-3.5 text-[10px] text-muted">
-                          {new Date(item.createdAt).toLocaleString('fr-FR', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </time>
-                      ) : null}
+                      {!item.read && (
+                        <span className="h-[9px] w-[9px] shrink-0 rounded-full bg-primary" title={t('Non lue')} />
+                      )}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-        </div>
-      ) : null}
+        </section>
+      )}
     </div>
   );
 }

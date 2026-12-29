@@ -5,11 +5,13 @@ interface ProgressBarProps {
   max: number;
   onChange: (value: number) => void;
   label?: string;
+  /** Valeur lue à voix haute (« 1:12 / 3:28 »). */
+  valueText?: string;
   className?: string;
 }
 
 /** Barre de progression / volume : lecture avec la souris et accessible au clavier. */
-export function ProgressBar({ value, max, onChange, label = 'Progression', className = '' }: ProgressBarProps) {
+export function ProgressBar({ value, max, onChange, label = 'Progression', valueText, className = '' }: ProgressBarProps) {
   const track = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -33,8 +35,9 @@ export function ProgressBar({ value, max, onChange, label = 'Progression', class
       tabIndex={0}
       aria-label={label}
       aria-valuemin={0}
-      aria-valuemax={Math.round(max)}
-      aria-valuenow={Math.round(value)}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(ratio * 100)}
+      aria-valuetext={valueText}
       onPointerDown={(event) => {
         if (max <= 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -58,16 +61,17 @@ export function ProgressBar({ value, max, onChange, label = 'Progression', class
         else return;
         event.preventDefault();
       }}
-      className={`group relative flex h-4 cursor-pointer items-center ${className}`}
+      className={`group relative flex h-4 cursor-pointer touch-none items-center ${className}`}
     >
-      <div className="h-1 w-full rounded-full bg-elevated group-hover:bg-muted/40">
+      <div className="relative h-1 w-full rounded-full">
+        <div className="absolute inset-0 rounded-full bg-current opacity-20" />
         <div
-          className="relative h-full rounded-full bg-primary"
+          className="relative h-full rounded-full bg-current group-hover:bg-primary"
           style={{ width: `${ratio * 100}%` }}
         >
           <span
-            className={`absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 translate-x-1/2 rounded-full bg-white shadow transition ${
-              dragging ? 'scale-125' : 'opacity-0 group-hover:opacity-100'
+            className={`absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 translate-x-1/2 rounded-full bg-current transition ${
+              dragging ? 'scale-125' : ''
             }`}
           />
         </div>

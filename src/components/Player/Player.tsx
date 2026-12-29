@@ -1,250 +1,193 @@
 import { useState } from 'react';
-import { ListMusic, MonitorSmartphone, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Speaker, Volume2, VolumeX } from 'lucide-react';
+import { Blend, ListMusic, Maximize2, MicVocal, MonitorSmartphone, Pause, Play, Speaker } from 'lucide-react';
 
+import { tintStyle, useCoverPalette } from '../../hooks/useCoverPalette';
+import { t } from '../../i18n';
+import { usePlayer } from '../../store/playerStore';
+import { useRouter } from '../../store/routerStore';
+import { coverOf, hasArtistPage } from '../../utils/track';
+import { trackLabel } from '../../utils/trackLabel';
 import { Cover } from '../common/Cover';
-import { AutoMixToggle, MixingBadge } from '../AutoMix/AutoMixToggle';
-import { ProgressBar } from './ProgressBar';
-import { Spectrum } from './Spectrum';
+import { LikeButton } from '../common/LikeButton';
+import { IconButton } from '../ui/ui';
 import { NowPlaying } from './NowPlaying';
 import { OutputMenu } from './OutputMenu';
+import { Timeline, Transport, Volume } from './controls';
 import { usePlaybackSync } from './usePlaybackReporter';
-import { usePlayer } from '../../store/playerStore';
-import { formatTime } from '../../utils/format';
 
-interface PlayerProps {
-  /** Ouvre la fiche artiste depuis le lecteur plein écran. */
-  onOpenArtist: (artistId: string) => void;
-  /** Barre repliée entre Accueil et Bibliothèque (défilement mobile). */
-  compact?: boolean;
+/** Pastille AutoMix : allumée, les titres s'enchaînent en rythme. */
+export function AutoMixPill() {
+  const style = usePlayer((s) => s.transitionStyle);
+  const mixing = usePlayer((s) => s.mixing);
+  const setStyle = usePlayer((s) => s.setTransitionStyle);
+  const active = style === 'automix';
+  return (
+    <button
+      type="button"
+      onClick={() => setStyle(active ? 'off' : 'automix')}
+      aria-pressed={active}
+      title={active ? t("Désactiver l'AutoMix") : t('Enchaîner les titres en rythme')}
+      className={`flex h-[30px] shrink-0 items-center gap-2 rounded-full px-3 text-[13px] font-bold transition ${
+        active ? 'bg-primary/15 text-accent-text' : 'opacity-60 hover:opacity-100'
+      }`}
+    >
+      <Blend size={15} className={mixing ? 'animate-pulse' : ''} />
+      {mixing ? t('Mixage') : 'AutoMix'}
+    </button>
+  );
 }
 
-/** Barre de lecture fixe en bas de l'application. */
-export function Player({ onOpenArtist, compact = false }: PlayerProps) {
-  const { session: playbackSession, switchOutput } = usePlaybackSync();
-  const currentTrack = usePlayer((s) => s.currentTrack);
-  const isPlaying = usePlayer((s) => s.isPlaying);
-  const position = usePlayer((s) => s.position);
-  const duration = usePlayer((s) => s.duration);
-  const volume = usePlayer((s) => s.volume);
-  const muted = usePlayer((s) => s.muted);
-  const shuffle = usePlayer((s) => s.shuffle);
-  const repeat = usePlayer((s) => s.repeat);
+/** Position en filet, seule à suivre chaque instant. */
+function MiniProgress() {
+  const ratio = usePlayer((s) => (s.duration > 0 ? Math.min(1, s.position / s.duration) : 0));
+  return (
+    <div className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-white/25" aria-hidden="true">
+      <div className="h-full rounded-full bg-[#f5f1e8]" style={{ width: `${ratio * 100}%` }} />
+    </div>
+  );
+}
+
+/** Lecture : barre du bas sur ordinateur, bandeau coloré sur téléphone. */
+export function Player() {
+  const { session, switchOutput } = usePlaybackSync();
+  const track = usePlayer((s) => s.currentTrack);
+  const playing = usePlayer((s) => s.isPlaying);
   const queueOpen = usePlayer((s) => s.queueOpen);
   const notice = usePlayer((s) => s.notice);
-  const mixing = usePlayer((s) => s.mixing);
-
-  const toggle = usePlayer((s) => s.toggle);
-  const next = usePlayer((s) => s.next);
-  const previous = usePlayer((s) => s.previous);
-  const seek = usePlayer((s) => s.seek);
-  const setVolume = usePlayer((s) => s.setVolume);
-  const toggleMute = usePlayer((s) => s.toggleMute);
-  const toggleShuffle = usePlayer((s) => s.toggleShuffle);
-  const cycleRepeat = usePlayer((s) => s.cycleRepeat);
-  const toggleQueue = usePlayer((s) => s.toggleQueue);
-  const clearNotice = usePlayer((s) => s.clearNotice);
-
-  const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
-  const [fullPlayerOpen, setFullPlayerOpen] = useState(false);
+  const { toggle, toggleQueue, clearNotice } = usePlayer.getState();
+  const playerOpen = useRouter((s) => s.playerOpen);
+  const { setPlayerOpen, go } = useRouter.getState();
   const [outputOpen, setOutputOpen] = useState(false);
+  const cover = coverOf(track);
+  const palette = useCoverPalette(cover);
 
-  // Le mini-lecteur n'apparaît qu'une fois un titre lancé.
-  if (!currentTrack) return null;
+  if (!track) return null;
+  const { title, artist } = trackLabel(track);
 
   return (
     <>
+      {/* Ordinateur et tablette */}
       <footer
-        className={`glass fixed z-30 flex shrink-0 items-center gap-2 md:sticky md:bottom-0 md:left-auto md:right-auto md:z-10 md:mx-2 md:mb-2 md:h-[88px] md:gap-4 md:rounded-[24px] md:px-4 motion-safe:transition-[bottom,left,right,height,border-radius] motion-safe:duration-300 motion-safe:ease-out motion-reduce:transition-none ${
-          compact
-            ? 'bottom-[calc(8px+env(safe-area-inset-bottom))] left-[60px] right-[60px] h-[60px] rounded-full px-2'
-            : 'bottom-[calc(104px+env(safe-area-inset-bottom))] left-2 right-2 h-[72px] rounded-[22px] px-3'
-        }`}
+        aria-label={t('Lecteur')}
+        className="hidden h-[84px] shrink-0 items-center gap-4 px-5 md:flex"
       >
-        {/* Pochette + métadonnées */}
-        <button
-          type="button"
-          onClick={() => setFullPlayerOpen(true)}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left md:w-[28%] md:flex-none"
-        >
-          <Cover
-            seed={currentTrack?.id ?? 'mixify'}
-            title={currentTrack?.title ?? 'Mixify'}
-            imageUrl={currentTrack?.album?.coverUrl ?? currentTrack?.coverUrl}
-            className={`shrink-0 md:h-14 md:w-14 ${compact ? 'h-10 w-10' : 'h-12 w-12'}`}
-          />
-          <div className="min-w-0" style={{ textShadow: '0 1px 4px rgb(0 0 0 / 0.6)' }}>
-            <p className={`truncate font-semibold text-white md:text-sm ${compact ? 'text-xs' : 'text-[13px]'}`}>
-              {currentTrack?.title ?? 'Aucun titre'}
-            </p>
-            <p className={`truncate text-xs text-muted ${compact ? 'hidden' : ''}`}>{currentTrack?.artist.name ?? 'Mixify'}</p>
-            {mixing && !compact && <MixingBadge />}
+        <div className="flex min-w-0 flex-1 items-center gap-3.5 lg:max-w-[330px] lg:basis-[330px]">
+          <button
+            type="button"
+            onClick={() => setPlayerOpen(true)}
+            aria-label={t('Ouvrir le lecteur en grand')}
+            className="group relative shrink-0 rounded-md"
+          >
+            <Cover imageUrl={cover} className="h-14 w-14 !rounded-md" />
+            <span className="absolute inset-0 hidden items-center justify-center rounded-md bg-black/50 text-white group-hover:flex">
+              <Maximize2 size={18} />
+            </span>
+          </button>
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-bold">{title}</p>
+            <button
+              type="button"
+              disabled={!hasArtistPage(track)}
+              onClick={() => go('artist-page', { id: track.artist.id })}
+              className="block max-w-full truncate text-sm text-muted enabled:hover:underline"
+            >
+              {artist}
+            </button>
           </div>
-        </button>
-
-      {/* Transport + progression */}
-      <div className={`flex flex-col items-center gap-1 ${compact ? 'shrink-0' : 'flex-[2]'}`}>
-        <div className="flex items-center gap-3 sm:gap-4">
-          <button
-            type="button"
-            onClick={toggleShuffle}
-            aria-pressed={shuffle}
-            aria-label="Mode aléatoire"
-            className={`hidden transition sm:block ${shuffle ? 'text-primary' : 'text-muted hover:text-white'}`}
-          >
-            <Shuffle size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => void previous()}
-            aria-label="Titre précédent"
-            className={`text-muted transition hover:text-white ${compact ? 'hidden' : ''}`}
-          >
-            <SkipBack size={18} fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void toggle()}
-            aria-label={isPlaying ? 'Pause' : 'Lecture'}
-            className={`glass-play flex items-center justify-center rounded-full text-primary-contrast transition hover:scale-105 active:scale-95 ${
-              compact ? 'h-9 w-9' : 'h-10 w-10'
-            }`}
-          >
-            {isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="ml-0.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => void next()}
-            aria-label="Titre suivant"
-            className={`text-muted transition hover:text-white ${compact ? 'hidden' : ''}`}
-          >
-            <SkipForward size={18} fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            onClick={cycleRepeat}
-            aria-label={`Répétition : ${repeat}`}
-            className={`relative hidden transition sm:block ${repeat === 'off' ? 'text-muted hover:text-white' : 'text-primary'}`}
-          >
-            <RepeatIcon size={16} />
-          </button>
+          <LikeButton track={track} />
         </div>
 
-        <div className={`flex w-full max-w-2xl items-center gap-2 ${compact ? 'hidden' : ''}`}>
-          <span className="hidden w-10 text-right text-[11px] tabular-nums text-muted sm:block">
-            {formatTime(position)}
+        <div className="flex min-w-0 flex-[1.6] flex-col items-center gap-1.5">
+          <Transport />
+          <div className="w-full max-w-[640px]">
+            <Timeline />
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 lg:max-w-[330px] lg:basis-[330px]">
+          {session && (
+            <IconButton
+              icon={MonitorSmartphone}
+              size={18}
+              active={session.output === 'mobile'}
+              label={
+                session.output === 'web'
+                  ? t('Continuer sur le téléphone')
+                  : t('Reprendre dans ce navigateur')
+              }
+              onClick={() => void switchOutput(session.output === 'web' ? 'mobile' : 'web')}
+            />
+          )}
+          <span className="mr-1 hidden lg:block">
+            <AutoMixPill />
           </span>
-          <ProgressBar value={position} max={duration} onChange={seek} label="Progression" className="flex-1" />
-          <span className="hidden w-10 text-[11px] tabular-nums text-muted sm:block">{formatTime(duration)}</span>
-        </div>
-      </div>
-
-      {/* Contrôles sur mobile */}
-      <div className={`flex shrink-0 items-center gap-2 md:hidden ${compact ? 'hidden' : ''}`}>
-        <button
-          type="button"
-          onClick={toggleShuffle}
-          aria-pressed={shuffle}
-          aria-label="Mode aléatoire"
-          className={`transition ${shuffle ? 'text-primary' : 'text-muted hover:text-white'}`}
-        >
-          <Shuffle size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={cycleRepeat}
-          aria-label={`Répétition : ${repeat}`}
-          className={`relative transition ${repeat === 'off' ? 'text-muted hover:text-white' : 'text-primary'}`}
-        >
-          <RepeatIcon size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={toggleQueue}
-          aria-pressed={queueOpen}
-          aria-label="File d'attente"
-          className={`transition ${queueOpen ? 'text-primary' : 'text-muted hover:text-white'}`}
-        >
-          <ListMusic size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setOutputOpen(true)}
-          aria-label="Choisir la sortie audio"
-          className="transition text-muted hover:text-white"
-        >
-          <Speaker size={18} />
-        </button>
-      </div>
-
-      {/* Auto-Mix, analyseur, volume, file d'attente */}
-      <div className="hidden flex-1 items-center justify-end gap-4 md:flex">
-        {playbackSession && (
-          <button
-            type="button"
-            onClick={() =>
-              void switchOutput(playbackSession.output === 'web' ? 'mobile' : 'web')
-            }
-            className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[11px] font-semibold text-muted transition hover:text-white"
-            title="Choisir l'appareil qui fait le son"
-          >
-            <MonitorSmartphone size={13} className="text-primary" />
-            {playbackSession.output === 'web' ? 'Sortie : ce navigateur' : 'Sortie : le mobile'}
-          </button>
-        )}
-        <AutoMixToggle />
-        <Spectrum />
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleMute}
-            aria-label={muted ? 'Réactiver le son' : 'Couper le son'}
-            className="text-muted transition hover:text-white"
-          >
-            {muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
-          <ProgressBar
-            value={muted ? 0 : volume}
-            max={1}
-            onChange={setVolume}
-            label="Volume"
-            className="w-20"
+          <IconButton icon={MicVocal} size={18} label={t('Paroles')} onClick={() => setPlayerOpen(true)} />
+          <IconButton
+            icon={ListMusic}
+            size={18}
+            active={queueOpen}
+            aria-pressed={queueOpen}
+            label={t("File d'attente")}
+            onClick={toggleQueue}
           />
+          <IconButton
+            icon={Speaker}
+            size={18}
+            label={t('Où écouter ?')}
+            onClick={() => setOutputOpen(true)}
+          />
+          <span className="hidden lg:block">
+            <Volume className="w-[72px]" />
+          </span>
         </div>
+      </footer>
+
+      {/* Téléphone */}
+      <div
+        className="on-dark tint-mini fixed inset-x-2 bottom-[calc(62px+env(safe-area-inset-bottom))] z-40 flex h-[58px] items-center gap-3 rounded-[10px] px-2 md:hidden"
+        style={tintStyle(palette)}
+      >
         <button
           type="button"
-          onClick={toggleQueue}
-          aria-pressed={queueOpen}
-          aria-label="File d'attente"
-          className={`transition ${queueOpen ? 'text-primary' : 'text-muted hover:text-white'}`}
-        >
-          <ListMusic size={18} />
-        </button>
+          onClick={() => setPlayerOpen(true)}
+          aria-label={t('Ouvrir le lecteur')}
+          className="absolute inset-0 rounded-[10px]"
+        />
+        <Cover imageUrl={cover} className="pointer-events-none h-[42px] w-[42px] !rounded-md" />
+        <div className="pointer-events-none min-w-0 flex-1">
+          <p className="truncate text-sm font-bold">{title}</p>
+          <p className="truncate text-[13px] text-subtle">{artist}</p>
+        </div>
+        <LikeButton track={track} size={21} className="relative" />
         <button
           type="button"
-          onClick={() => setOutputOpen(true)}
-          aria-label="Choisir la sortie audio"
-          className="transition text-muted hover:text-white"
+          onClick={() => void toggle()}
+          aria-label={playing ? t('Pause') : t('Lecture')}
+          className="relative flex h-10 w-10 items-center justify-center"
         >
-          <Speaker size={18} />
+          {playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
         </button>
+        <MiniProgress />
       </div>
 
       {notice && (
         <button
           type="button"
+          role="alert"
           onClick={clearNotice}
-          className="absolute -top-10 right-4 rounded-card bg-danger px-4 py-2 text-xs font-medium text-white shadow-card"
+          className="fixed bottom-[calc(130px+env(safe-area-inset-bottom))] left-1/2 z-[80] w-max max-w-[90vw] -translate-x-1/2 rounded-full bg-text px-5 py-3 text-sm font-bold text-bg md:bottom-24"
         >
           {notice}
         </button>
       )}
-      </footer>
-      <NowPlaying
-        open={fullPlayerOpen}
-        onClose={() => setFullPlayerOpen(false)}
-        onOpenArtist={onOpenArtist}
-      />
-      <OutputMenu open={outputOpen} onClose={() => setOutputOpen(false)} />
+      {playerOpen && (
+        <NowPlaying
+          track={track}
+          onClose={() => setPlayerOpen(false)}
+          onOutput={() => setOutputOpen(true)}
+        />
+      )}
+      {outputOpen && <OutputMenu onClose={() => setOutputOpen(false)} />}
     </>
   );
 }

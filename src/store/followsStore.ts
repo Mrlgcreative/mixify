@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { api } from '../api/musicApi';
+import { t } from '../i18n';
 import type { Artist, ArtistProfile, Follower, FollowedArtist } from '../types/music';
 
 interface FollowsStore {
@@ -31,7 +32,7 @@ export const useFollows = create<FollowsStore>((set, get) => ({
     } catch (error) {
       set({
         loaded: true,
-        error: error instanceof Error ? error.message : 'Abonnements indisponibles',
+        error: error instanceof Error ? error.message : t('Abonnements indisponibles'),
       });
     }
   },
@@ -39,7 +40,7 @@ export const useFollows = create<FollowsStore>((set, get) => ({
   async toggle(artist) {
     const artistId = artist?.id;
     if (!artistId || artistId === 'inconnu' || artistId.trim() === '') {
-      set({ error: "Impossible de suivre cet artiste", busyId: null });
+      set({ error: t("Impossible de suivre cet artiste"), busyId: null });
       return;
     }
     const following = get().following.some((item) => item.id === artistId);

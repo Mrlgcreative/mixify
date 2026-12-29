@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Camera, Loader2, Upload } from 'lucide-react';
 import { api } from '../../api/musicApi';
 import { useToast } from './Toast';
+import { t } from '../../i18n';
 
 interface ImageUploadProps {
   value?: string;
@@ -19,7 +20,7 @@ export function ImageUpload({
   folder = 'images',
   shape = 'square',
   className = '',
-  label = 'Téléverser une image',
+  label = t('Téléverser une image'),
   size = 128,
 }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,20 +29,20 @@ export function ImageUpload({
 
   const handleFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      toast.error('Seules les images sont acceptées.');
+      toast.error(t('Seules les images sont acceptées.'));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('Fichier trop volumineux (5 Mo maximum).');
+      toast.error(t('Fichier trop volumineux (5 Mo maximum).'));
       return;
     }
     setUploading(true);
     try {
       const url = await api.uploadImage(file, folder);
       onChange(url);
-      toast.success('Image téléversée.');
+      toast.success(t('Image téléversée.'));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Échec du téléversement');
+      toast.error(err instanceof Error ? err.message : t('Échec du téléversement'));
     } finally {
       setUploading(false);
     }
@@ -53,7 +54,7 @@ export function ImageUpload({
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={uploading}
-        className={`group relative flex items-center justify-center overflow-hidden border-2 border-dashed border-line bg-card transition hover:border-primary hover:bg-elevated ${
+        className={`group relative flex items-center justify-center overflow-hidden bg-elevated text-text transition hover:brightness-110 ${
           shape === 'circle' ? 'rounded-full' : 'rounded-card'
         }`}
         style={{ width: size, height: size }}
@@ -63,19 +64,19 @@ export function ImageUpload({
           <img src={value} alt="" className="h-full w-full object-cover" />
         ) : (
           <div className="flex flex-col items-center gap-1 text-muted">
-            {uploading ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
-            <span className="text-xs">{uploading ? 'Envoi...' : 'Ajouter'}</span>
+            <Camera size={22} />
+            <span className="text-[13px] font-bold">{t('Ajouter')}</span>
           </div>
         )}
         <div
-          className={`absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition group-hover:opacity-100 ${
-            uploading ? 'opacity-100' : ''
+          className={`absolute inset-0 flex items-center justify-center bg-black/60 text-white transition ${
+            uploading ? '' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
           }`}
         >
           {uploading ? (
-            <Loader2 size={24} className="animate-spin text-white" />
+            <Loader2 size={24} className="animate-spin" />
           ) : (
-            <Upload size={24} className="text-white" />
+            <Upload size={24} />
           )}
         </div>
       </button>

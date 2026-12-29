@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 
 import { googleLoginUrl, startGoogleLogin } from '../../api/musicApi';
+import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 
 const buttonClass =
-  'mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-line bg-elevated px-4 py-2.5 text-sm font-semibold text-white transition hover:border-muted disabled:opacity-60';
+  'flex h-[54px] w-full items-center justify-center gap-3 rounded-full bg-text px-5 text-base font-bold text-bg transition hover:opacity-90 disabled:opacity-60';
 
 export function GoogleButton() {
   const [opening, setOpening] = useState(false);
@@ -14,7 +15,7 @@ export function GoogleButton() {
     return (
       <a href={googleLoginUrl()} className={buttonClass}>
         <GoogleIcon />
-        Continuer avec Google
+        {t('Continuer avec Google')}
       </a>
     );
   }
@@ -30,7 +31,7 @@ export function GoogleButton() {
           await startGoogleLogin();
         } catch {
           useAuthStore.setState({
-            error: 'Impossible d’ouvrir la connexion Google',
+            error: t('Impossible d’ouvrir la connexion Google'),
           });
         } finally {
           setOpening(false);
@@ -38,16 +39,16 @@ export function GoogleButton() {
       }}
     >
       <GoogleIcon />
-      Continuer avec Google
+      {t('Continuer avec Google')}
     </button>
   );
 }
 
-export function Divider() {
+export function Divider({ children }: { children: string }) {
   return (
-    <div className="mt-4 flex items-center gap-3 text-[11px] uppercase tracking-wide text-muted">
+    <div className="my-6 flex items-center gap-3.5 text-sm text-muted">
       <span className="h-px flex-1 bg-line" />
-      ou
+      {children}
       <span className="h-px flex-1 bg-line" />
     </div>
   );
@@ -56,7 +57,7 @@ export function Divider() {
 /** Logo Google officiel (quatre couleurs), sans dépendance externe. */
 function GoogleIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
       <path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"

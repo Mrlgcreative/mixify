@@ -1,22 +1,29 @@
 import { api } from '../api/musicApi';
+import { LOGO, MARK } from '../components/Logo/shapes';
 import type { Track } from '../types/music';
+import type { CoverPalette } from './coverPalette';
+import type { ClipLine } from './lyricLines';
 import { ellipsizeText, wrapTextLines } from './shareCardText';
-import { trackShareMessage } from './share';
+import { trackLabel } from './trackLabel';
 
-/** Dimensions de la carte partagée (mêmes repères que la carte mobile). */
-const W = 1080;
-const H = 1920;
+/** Dimensions de la carte partagée, au format des stories. */
+export const CARD_WIDTH = 1080;
+export const CARD_HEIGHT = 1920;
+/** Durée du passage partagé, en secondes. */
+export const CLIP_SECONDS = 30;
 const FPS = 30;
-const MAX_SECONDS = 24;
 
-const INK = '#0A0A0B';
 const PAPER = '#F5F1E8';
 const GOLD = '#F3C24B';
-const LINE = '#2A2A2E';
-const MUTED = '#8E8B84';
-const SANS = "Satoshi, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-/** Échelle des planches de marque (600) vers la carte 1080. */
-const U = 1.8;
+const SOFT = 'rgba(245, 241, 232, 0.78)';
+const SANS = "'Mixify Nocturne', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+
+/** Charge les fontes de la carte : le canvas ne les demande pas lui-même. */
+export async function loadShareFonts(): Promise<void> {
+  const fonts = [`500 58px ${SANS}`, `700 58px ${SANS}`, `900 58px ${SANS}`];
+  await Promise.allSettled(fonts.map((font) => document.fonts?.load(font)));
+}
+const PAD = 95;
 
 /** Codecs acceptés par MediaRecorder, du plus compatible au plus sûr. */
 const MIME_CANDIDATES = [
@@ -27,12 +34,17 @@ const MIME_CANDIDATES = [
   'video/webm',
 ];
 
-type CoverImage = ImageBitmap | HTMLImageElement;
+export type CoverImage = ImageBitmap | HTMLImageElement;
 
-export interface ShareVideoResult {
-  blob: Blob;
-  mime: string;
-  extension: 'mp4' | 'webm';
+/** Vidéo et image montrent la pochette ; paroles laisse toute la place au texte. */
+export type ShareFormat = 'video' | 'image' | 'lyrics';
+
+export interface ShareCard {
+  track: Track;
+  cover: CoverImage | null;
+  palette: CoverPalette;
+  /** Paroles chantées pendant le passage. */
+  lines: ClipLine[];
 }
 
 /** Codec vidéo le plus compatible avec les applications de partage. */
@@ -51,7 +63,7 @@ export function canGenerateShareVideo(): boolean {
   );
 }
 
-async function loadCover(url?: string): Promise<CoverImage | null> {
+export async function loadCover(url?: string): Promise<CoverImage | null> {
   if (!url) return null;
   try {
     const response = await fetch(url, { mode: 'cors' });
@@ -93,7 +105,7 @@ function roundRect(
   ctx.fill();
 }
 
-/** Trois capsules de « La Mesure », sur une grille de 100. */
+/** Le « m » seul, centré dans un carré. */
 function drawMark(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -101,158 +113,142 @@ function drawMark(
   size: number,
   color: string,
 ) {
-  const capsules = [
-    { x: 0, y: 20, height: 60 },
-    { x: 40, y: 0, height: 100 },
-    { x: 80, y: 10, height: 80 },
-  ];
+  const scale = size / Math.max(MARK.width, MARK.height);
+  ctx.save();
+  ctx.translate(x + (size - MARK.width * scale) / 2, y + (size - MARK.height * scale) / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-MARK.x, -MARK.y);
   ctx.fillStyle = color;
-  for (const capsule of capsules) {
-    roundRect(
-      ctx,
-      x + (capsule.x / 100) * size,
-      y + (capsule.y / 100) * size,
-      size * 0.2,
-      (capsule.height / 100) * size,
-      size * 0.1,
-    );
-  }
+  ctx.fill(new Path2D(MARK.path));
+  ctx.restore();
 }
 
-/** Mot-symbole `mixify` : le « x » est le seul or. */
-function drawWordmark(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  baseline: number,
-  size: number,
-  color: string,
-) {
-  const spacing = size * -0.045;
-  ctx.font = `700 ${size}px ${SANS}`;
-  ctx.textAlign = 'left';
-  ctx.fillStyle = color;
-  ctx.fillText('mi', x, baseline);
-  const afterMi = x + ctx.measureText('mi').width + spacing * 2;
-  ctx.fillStyle = GOLD;
-  ctx.fillText('x', afterMi, baseline);
-  ctx.fillStyle = color;
-  ctx.fillText('ify', afterMi + ctx.measureText('x').width + spacing, baseline);
-}
-
-function formatTime(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
-
-/** Carte 9:16 « écoute » : encre, or en accent, pochette, titres et signature. */
-function drawPoster(ctx: CanvasRenderingContext2D, track: Track, cover: CoverImage | null) {
-  const pad = 26 * U;
-  const maxTextWidth = W - pad * 2;
-
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = LINE;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, W - 2, H - 2);
-
-  // Barre haute : marque or, nom, face.
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  const topSize = 24 * U;
-  drawMark(ctx, pad, pad, topSize, GOLD);
+/** Logo complet : le « x » et son point sont en or. */
+function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, height: number) {
+  const scale = height / LOGO.height;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.translate(-LOGO.x, -LOGO.y);
   ctx.fillStyle = PAPER;
-  ctx.font = `500 ${11 * U}px ${SANS}`;
-  ctx.fillText('MIXIFY', pad + topSize + 10 * U, pad + topSize / 2);
-  ctx.fillStyle = MUTED;
-  ctx.textAlign = 'right';
-  ctx.fillText('FACE A', W - pad, pad + topSize / 2);
+  ctx.fill(new Path2D(LOGO.letters));
+  ctx.fillStyle = GOLD;
+  ctx.fill(new Path2D(LOGO.dancer));
+  ctx.beginPath();
+  ctx.arc(LOGO.dot.cx, LOGO.dot.cy, LOGO.dot.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
 
-  // Pochette, ou champ or avec la marque encre à 42 %.
-  const coverY = pad + topSize + 22 * U;
-  const coverW = maxTextWidth;
-  const coverH = 368 * U;
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  cover: CoverImage | null,
+  x: number,
+  y: number,
+  size: number,
+  radius: number,
+) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 10, 11, 0.35)';
+  roundRect(ctx, x, y, size, size, radius);
+  ctx.clip();
   if (cover) {
     const { width, height } = imageSize(cover);
-    const dstRatio = coverW / coverH;
-    let sx = 0;
-    let sy = 0;
-    let sw = width;
-    let sh = height;
-    if (width / height > dstRatio) {
-      sw = height * dstRatio;
-      sx = (width - sw) / 2;
-    } else {
-      sh = width / dstRatio;
-      sy = (height - sh) / 2;
-    }
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(pad, coverY, coverW, coverH);
-    ctx.clip();
-    ctx.drawImage(cover, sx, sy, sw, sh, pad, coverY, coverW, coverH);
-    ctx.restore();
+    const side = Math.min(width, height);
+    ctx.drawImage(cover, (width - side) / 2, (height - side) / 2, side, side, x, y, size, size);
   } else {
-    ctx.fillStyle = GOLD;
-    ctx.fillRect(pad, coverY, coverW, coverH);
-    const mark = Math.min(coverW, coverH) * 0.42;
-    drawMark(ctx, pad + (coverW - mark) / 2, coverY + (coverH - mark) / 2, mark, INK);
+    drawMark(ctx, x + size * 0.32, y + size * 0.32, size * 0.36, PAPER);
   }
+  ctx.restore();
+}
 
-  ctx.textBaseline = 'alphabetic';
+/** Texte sur plusieurs lignes ; rend l'ordonnée de la ligne suivante. */
+function drawText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  y: number,
+  size: number,
+  weight: number,
+  maxLines: number,
+  x = PAD,
+  leading = 1.12,
+): number {
+  ctx.font = `${weight} ${size}px ${SANS}`;
+  const width = CARD_WIDTH - PAD - x;
+  const measure = (value: string) => ctx.measureText(value).width;
+  const all = wrapTextLines(measure, text, width);
+  const shown = all.slice(0, maxLines);
+  if (all.length > maxLines) shown[maxLines - 1] += ' …';
+  let baseline = y + size * 0.8;
+  for (const line of shown) {
+    ctx.fillText(ellipsizeText(measure, line, width), x, baseline);
+    baseline += size * leading;
+  }
+  return y + shown.length * size * leading;
+}
+
+/** Dessine la carte 9:16 à un instant du passage. */
+export function drawShareCard(
+  ctx: CanvasRenderingContext2D,
+  { track, cover, palette, lines }: ShareCard,
+  format: ShareFormat,
+  time: number,
+) {
+  const { title, artist } = trackLabel(track);
+  const inner = CARD_WIDTH - PAD * 2;
+  ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
-  const measure = (text: string) => ctx.measureText(text).width;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = palette.base;
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
 
-  // Titre : 2 lignes max, la seconde finit par « … » si ça dépasse.
-  const titleSize = 34 * U;
-  ctx.fillStyle = PAPER;
-  ctx.font = `700 ${titleSize}px ${SANS}`;
-  const wrapped = wrapTextLines(measure, track.title, maxTextWidth);
-  const titleLines = wrapped.slice(0, 2);
-  if (wrapped.length > 2) titleLines[1] = `${titleLines[1]}…`;
-  let baseline = coverY + coverH + 24 * U + titleSize * 0.8;
-  for (const line of titleLines) {
-    ctx.fillText(ellipsizeText(measure, line, maxTextWidth), pad, baseline);
-    baseline += titleSize * 1.05;
+  if (format === 'lyrics') {
+    drawCover(ctx, cover, PAD, PAD, 170, 24);
+    ctx.fillStyle = PAPER;
+    drawText(ctx, title, PAD + 26, 58, 700, 1, PAD + 206);
+    ctx.fillStyle = SOFT;
+    drawText(ctx, artist, PAD + 98, 46, 500, 1, PAD + 206);
+    ctx.fillStyle = PAPER;
+    let y = 420;
+    for (const line of lines) {
+      ctx.font = `900 104px ${SANS}`;
+      const rows = wrapTextLines((value) => ctx.measureText(value).width, line.text, inner).length;
+      if (y + rows * 114 > 1650) break;
+      y = drawText(ctx, line.text, y, 104, 900, 4, PAD, 1.1) + 34;
+    }
+  } else {
+    const lyric = format === 'video' && lines.length > 0;
+    const top = lyric ? PAD : 300;
+    drawCover(ctx, cover, PAD, top, inner, 43);
+    ctx.fillStyle = PAPER;
+    let y = drawText(ctx, title, top + inner + 62, 76, 700, lyric ? 1 : 2);
+    ctx.fillStyle = SOFT;
+    y = drawText(ctx, artist, y + 10, 58, 500, 1);
+    const line = lyric ? lines.find((item) => time >= item.from && time < item.to) : undefined;
+    if (line) {
+      // La ligne monte en apparaissant, puis s'efface avant la suivante.
+      const enter = Math.min(1, (time - line.from) / 0.35);
+      const eased = line.from === 0 ? 1 : 1 - (1 - enter) ** 3;
+      ctx.globalAlpha = Math.min(eased, Math.max(0, (line.to - time) / 0.2));
+      ctx.fillStyle = PAPER;
+      drawText(ctx, line.text, y + 60 + (1 - eased) * 36, 108, 900, 3);
+      ctx.globalAlpha = 1;
+    }
   }
 
-  // Artiste puis album.
-  ctx.fillStyle = MUTED;
-  ctx.font = `400 ${17 * U}px ${SANS}`;
-  ctx.fillText(ellipsizeText(measure, track.artist.name, maxTextWidth), pad, baseline + 8 * U);
-  baseline += 8 * U + 17 * U;
-  if (track.album?.title) {
-    ctx.font = `400 ${13 * U}px ${SANS}`;
-    ctx.fillText(ellipsizeText(measure, track.album.title, maxTextWidth), pad, baseline + 10 * U);
-  }
+  drawLogo(ctx, PAD, CARD_HEIGHT - PAD - 108, 108);
+}
 
-  // Progression : piste ligne, remplissage or à 40 %, temps.
-  const footerSize = 34 * U;
-  const footerBaseline = H - pad - 4;
-  const footerLine = footerBaseline - footerSize * 0.8;
-  const barY = footerLine - 90;
-  ctx.fillStyle = LINE;
-  ctx.fillRect(pad, barY, maxTextWidth, 2);
-  ctx.fillStyle = GOLD;
-  ctx.fillRect(pad, barY, maxTextWidth * 0.4, 2);
-  ctx.fillStyle = MUTED;
-  ctx.font = `400 ${12 * U}px ${SANS}`;
-  ctx.fillText('0:00', pad, barY + 30);
-  ctx.textAlign = 'right';
-  ctx.fillText(formatTime(track.duration), W - pad, barY + 30);
-
-  // Pied : filet, mot-symbole, face.
-  ctx.strokeStyle = LINE;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(pad, footerLine);
-  ctx.lineTo(W - pad, footerLine);
-  ctx.stroke();
-
-  drawWordmark(ctx, pad, footerBaseline, footerSize, PAPER);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = MUTED;
-  ctx.font = `400 ${12 * U}px ${SANS}`;
-  ctx.fillText('33⅓ tours', W - pad, footerBaseline);
+/** Image PNG de la carte. */
+export async function generateShareImage(card: ShareCard, format: ShareFormat): Promise<Blob | null> {
+  const canvas = document.createElement('canvas');
+  canvas.width = CARD_WIDTH;
+  canvas.height = CARD_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  await loadShareFonts();
+  drawShareCard(ctx, card, format, 0);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
 async function decodeAudio(track: Track, ctx: AudioContext): Promise<AudioBuffer | null> {
@@ -271,9 +267,10 @@ async function decodeAudio(track: Track, ctx: AudioContext): Promise<AudioBuffer
  * `null` si le navigateur ne sait pas encoder ou si l'audio est introuvable.
  */
 export async function generateShareVideo(
-  track: Track,
+  card: ShareCard,
+  start: number,
   onProgress?: (ratio: number) => void,
-): Promise<ShareVideoResult | null> {
+): Promise<Blob | null> {
   const mime = videoMime();
   if (!mime || !canGenerateShareVideo()) return null;
 
@@ -284,17 +281,14 @@ export async function generateShareVideo(
 
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = CARD_WIDTH;
+    canvas.height = CARD_HEIGHT;
     const ctx2d = canvas.getContext('2d');
     if (!ctx2d) return null;
 
-    const [cover, audio] = await Promise.all([
-      loadCover(track.album?.coverUrl ?? track.coverUrl),
-      decodeAudio(track, audioCtx),
-    ]);
+    const [audio] = await Promise.all([decodeAudio(card.track, audioCtx), loadShareFonts()]);
     if (!audio) return null;
-    drawPoster(ctx2d, track, cover);
+    drawShareCard(ctx2d, card, 'video', 0);
 
     const stream = canvas.captureStream(FPS);
     const destination = audioCtx.createMediaStreamDestination();
@@ -304,7 +298,8 @@ export async function generateShareVideo(
     const [audioTrack] = destination.stream.getAudioTracks();
     if (audioTrack) stream.addTrack(audioTrack);
 
-    const seconds = Math.min(MAX_SECONDS, audio.duration);
+    const from = Math.min(start, Math.max(0, audio.duration - CLIP_SECONDS));
+    const seconds = Math.min(CLIP_SECONDS, audio.duration);
     const recorder = new MediaRecorder(stream, {
       mimeType: mime,
       videoBitsPerSecond: 5_000_000,
@@ -318,12 +313,13 @@ export async function generateShareVideo(
     });
 
     recorder.start(250);
-    source.start();
+    source.start(0, from, seconds);
     const startedAt = performance.now();
     let lastPercent = -1;
     await new Promise<void>((resolve) => {
       const tick = () => {
         const elapsed = (performance.now() - startedAt) / 1000;
+        drawShareCard(ctx2d, card, 'video', elapsed);
         const percent = Math.round(Math.min(1, elapsed / seconds) * 100);
         if (percent !== lastPercent) {
           lastPercent = percent;
@@ -343,42 +339,8 @@ export async function generateShareVideo(
     await stopped;
     stream.getTracks().forEach((streamTrack) => streamTrack.stop());
 
-    const type = mime.split(';')[0];
-    return {
-      blob: new Blob(chunks, { type }),
-      mime: type,
-      extension: type === 'video/mp4' ? 'mp4' : 'webm',
-    };
+    return new Blob(chunks, { type: mime.split(';')[0] });
   } finally {
     void audioCtx.close();
   }
-}
-
-/** Partage la vidéo via la feuille système, sinon la télécharge. */
-export async function shareVideoFile(
-  track: Track,
-  video: ShareVideoResult,
-): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const file = new File([video.blob], `mixify-${track.id}.${video.extension}`, {
-    type: video.mime,
-  });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: track.title,
-        text: trackShareMessage(track),
-      });
-      return 'shared';
-    } catch (error) {
-      if ((error as DOMException)?.name === 'AbortError') return 'cancelled';
-    }
-  }
-  const url = URL.createObjectURL(video.blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = file.name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return 'downloaded';
 }

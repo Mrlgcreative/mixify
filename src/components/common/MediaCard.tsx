@@ -1,79 +1,90 @@
-import { BadgeCheck, Pause, Play } from 'lucide-react';
+import { BadgeCheck } from 'lucide-react';
 
+import { t } from '../../i18n';
+import { PlayButton } from '../ui/ui';
 import { Cover } from './Cover';
 
 interface MediaCardProps {
   title: string;
   subtitle?: string;
-  seed: string;
-  shape?: 'square' | 'circle';
-  onPlay?: () => void;
-  onSelect?: () => void;
-  playing?: boolean;
   imageUrl?: string;
+  shape?: 'square' | 'circle';
+  /** Ouvre le contenu ; sans lui, la carte entière lance la lecture. */
+  onSelect?: () => void;
+  onPlay?: () => void;
+  playing?: boolean;
+  /** Titre en cours. */
+  current?: boolean;
   verified?: boolean;
-  /** Visuel de repli quand l'image manque. */
   fallback?: 'logo' | 'profile';
+  /** Largeur : fixe dans une rangée, pleine dans une grille (`w-full`). */
+  className?: string;
 }
 
-/** Carte d'album / playlist / artiste (grille ou carrousel). */
+/** Carte d'un contenu : pochette, titre, détail. */
 export function MediaCard({
   title,
   subtitle,
-  seed,
-  shape = 'square',
-  onPlay,
-  onSelect,
-  playing = false,
   imageUrl,
+  shape = 'square',
+  onSelect,
+  onPlay,
+  playing = false,
+  current = false,
   verified = false,
   fallback,
+  className = 'w-[136px] md:w-[148px]',
 }: MediaCardProps) {
+  const circle = shape === 'circle';
+  const main = onSelect ?? onPlay;
   return (
-    <div
-      role={onSelect ? 'button' : undefined}
-      tabIndex={onSelect ? 0 : undefined}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (onSelect && (event.key === 'Enter' || event.key === ' ')) {
-          event.preventDefault();
-          onSelect();
-        }
-      }}
-      className={`group relative shrink-0 transition ${
-        shape === 'circle' ? 'w-[148px] sm:w-[164px]' : 'w-[152px] sm:w-[176px] lg:w-[196px]'
-      } ${onSelect ? 'cursor-pointer' : ''}`}
-    >
-      <div className="relative flex justify-center">
+    <div className={`group relative shrink-0 ${circle ? 'text-center' : ''} ${className}`}>
+      <div className="relative">
         <Cover
-          seed={seed}
-          title={title}
-          rounded={shape === 'circle' ? 'full' : 'card'}
-          className="aspect-square w-full transition-transform duration-300 group-hover:scale-[1.03]"
           imageUrl={imageUrl}
-          fallback={fallback ?? (shape === 'circle' ? 'profile' : 'logo')}
+          rounded={circle ? 'full' : 'card'}
+          fallback={fallback ?? (circle ? 'profile' : 'logo')}
+          className="aspect-square w-full transition group-hover:brightness-110"
         />
-        {onPlay && (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onPlay();
-            }}
-            aria-label={`${playing ? 'Pause' : 'Lecture'} : ${title}`}
-            className="glass-play absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-primary-contrast opacity-100 transition hover:scale-105 active:scale-95 sm:opacity-0 sm:group-hover:opacity-100"
+        {onPlay && !onSelect && (
+          <span
+            aria-hidden="true"
+            className={`absolute bottom-2 right-2 transition ${playing ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
           >
-            {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" className="ml-0.5" />}
-          </button>
+            <PlayButton playing={playing} size={42} tabIndex={-1} />
+          </span>
         )}
       </div>
-      <div className={shape === 'circle' ? 'mt-2 text-center' : 'mt-3'}>
-        <div className={`flex items-center gap-1 ${shape === 'circle' ? 'justify-center' : ''}`}>
-          <p className="truncate text-sm font-semibold text-white">{title}</p>
-          {verified && shape === 'circle' && <BadgeCheck size={14} className="shrink-0 text-primary" />}
-        </div>
-        {subtitle && <p className="truncate text-xs text-muted">{subtitle}</p>}
-      </div>
+      <p
+        className={`mt-2.5 flex items-center gap-1 text-[15px] font-bold ${circle ? 'justify-center' : ''} ${current ? 'text-accent-text' : 'text-text'}`}
+      >
+        <span className="truncate">{title}</span>
+        {verified && (
+          <BadgeCheck size={15} className="shrink-0 text-accent-text" aria-label={t('Artiste certifié')} />
+        )}
+      </p>
+      {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
+      {main && (
+        <button
+          type="button"
+          onClick={main}
+          aria-label={
+            onSelect ? title : playing ? t('Pause {title}', { title }) : t('Lire {title}', { title })
+          }
+          className="absolute inset-0 rounded-card"
+        />
+      )}
+      {onPlay && onSelect && (
+        <span className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
+          <PlayButton
+            playing={playing}
+            size={42}
+            label={playing ? t('Pause {title}', { title }) : t('Lire {title}', { title })}
+            onClick={onPlay}
+            className={`pointer-events-auto absolute bottom-2 right-2 ${playing ? '' : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100'}`}
+          />
+        </span>
+      )}
     </div>
   );
 }

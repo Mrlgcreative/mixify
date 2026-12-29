@@ -2,41 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Satoshi, la fonte de la marque (fichiers servis depuis public/fonts). */
+/*
+ * Mixify Nocturne, la fonte de la marque (fichiers servis depuis public/fonts).
+ * La graisse 900 est la coupe de titre : contraste plus fort, faite pour le grand.
+ */
 @font-face {
-  font-family: 'Satoshi';
-  src: url('/fonts/satoshi-400.woff2') format('woff2');
+  font-family: 'Mixify Nocturne';
+  src: url('/fonts/nocturne-400.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Satoshi';
-  src: url('/fonts/satoshi-500.woff2') format('woff2');
+  font-family: 'Mixify Nocturne';
+  src: url('/fonts/nocturne-500.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Satoshi';
-  src: url('/fonts/satoshi-700.woff2') format('woff2');
+  font-family: 'Mixify Nocturne';
+  src: url('/fonts/nocturne-700.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Satoshi';
-  src: url('/fonts/satoshi-900.woff2') format('woff2');
+  font-family: 'Mixify Nocturne';
+  src: url('/fonts/nocturne-titre.woff2') format('woff2');
   font-weight: 900;
   font-style: normal;
   font-display: swap;
 }
 
 /*
- * Variables CSS pilotées par src/theme/theme.ts (applyTheme).
+ * Variables CSS pilotées par src/theme/theme.ts (applyTheme) : les 11 couleurs
+ * de base sont rappelées ici pour le premier rendu, les autres tokens
+ * (accent-text, logo, chips, hero, dock...) sont écrits avant le montage React.
  * Tailwind les consomme via tailwind.config.ts -> changer de thème = changer
  * ces variables, pas les composants.
  */
@@ -50,11 +55,26 @@
   --line: 42 42 46;
   --subtle: 201 197 188;
   --text: 245 241 232;
-  --muted: 142 139 132;
-  --danger: 229 72 77;
-  --radius-card: 10px;
-  --radius-panel: 16px;
-  --font-sans: 'Satoshi', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --muted: 167 163 155;
+  --danger: 240 122 126;
+  --success: 127 212 155;
+  /* Fond de la zone centrale : nu sur téléphone, panneau sur ordinateur. */
+  --ground: var(--bg);
+  /* Le « x » du logo : accent sur fond sombre, encre sur fond clair. */
+  --logo-dancer: var(--primary);
+  --radius-card: 8px;
+  --radius-panel: 12px;
+  --font-sans: 'Mixify Nocturne', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --ground: var(--panel);
+  }
+}
+
+:root[data-theme='light'] {
+  --logo-dancer: var(--text);
 }
 
 html,
@@ -65,30 +85,88 @@ body,
   height: 100dvh;
 }
 
+:focus-visible {
+  outline: 2px solid rgb(var(--text));
+  outline-offset: 2px;
+}
+
 body {
-  @apply bg-bg bg-grid text-text font-sans antialiased;
+  @apply bg-bg text-text font-sans antialiased;
   overflow: hidden;
 }
 
 @layer utilities {
-  /* Fond uni : la marque se refuse les textures, halos et dégradés. */
-  .bg-grid {
-    background-image: none;
-  }
-
   /*
-   * Barres flottantes et boutons de lecture : panneaux pleins, bordés,
-   * sans flou ni ombre.
+   * Couleur de la pochette, posée par `tintStyle()` : soutenue en sombre,
+   * claire en mode clair pour garder un texte lisible.
    */
-  .glass,
-  .glass-play {
-    background-color: rgb(var(--panel));
-    border: 1px solid rgb(var(--line));
+  .tint-top {
+    background: linear-gradient(var(--tint-base), rgb(var(--ground)));
   }
 
-  .glass-play {
-    background-color: rgb(var(--primary));
-    border-color: rgb(var(--primary));
+  /* Panneau « En lecture » : coloré dans les deux thèmes. */
+  .tint-panel {
+    background: linear-gradient(var(--tint-base), var(--tint-mid) 46%, var(--tint-deep) 82%);
+  }
+
+  /* Zones toujours sombres (lecteur, stories, partage), même en thème clair. */
+  .on-dark {
+    --bg: 10 10 11;
+    --panel: 17 17 19;
+    --card: 17 17 19;
+    --elevated: 28 28 31;
+    --line: 42 42 46;
+    --text: 245 241 232;
+    --subtle: 214 208 196;
+    --muted: 190 185 174;
+    --accent-text: var(--primary);
+    --logo-dancer: var(--primary);
+    color: rgb(var(--text));
+  }
+
+  .tint-flat {
+    background: var(--tint-base);
+  }
+
+  /* Bandeau du téléphone : posé sur la page, il reste discret. */
+  .tint-mini {
+    background: color-mix(in srgb, var(--tint-base) 72%, var(--tint-mid));
+  }
+
+  html[data-theme='light'] .tint-top {
+    background: linear-gradient(var(--tint-light), rgb(var(--ground)));
+  }
+
+  html[data-theme='light'] .tint-flat {
+    background: var(--tint-light);
+  }
+
+  /* Plein écran : toujours sombre, texte crème. */
+  .tint-stage {
+    background: linear-gradient(var(--tint-base), var(--tint-mid) 70%, #0a0a0b);
+  }
+
+  /* Grande photo : fondue dans la page en sombre, assombrie en clair. */
+  .photo-scrim {
+    background: linear-gradient(
+      #0a0a0b8c,
+      #0a0a0b00 32%,
+      rgb(var(--ground) / 0) 42%,
+      rgb(var(--ground) / 0.94) 93%,
+      rgb(var(--ground))
+    );
+  }
+
+  html[data-theme='light'] .photo-scrim {
+    background: linear-gradient(#0a0a0b80, #0a0a0b00 32%, #0a0a0b00 40%, #0a0a0bd9);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   /* Mode simple : pas de flou, pas d'animation. */
@@ -125,15 +203,6 @@ body {
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
-  }
-
-  /* Accent de l'Auto-Mix : or uni, sans dégradé. */
-  .text-neon {
-    color: rgb(var(--primary));
-  }
-
-  .bg-neon {
-    background-color: rgb(var(--primary));
   }
 
   .scrollbar-thin {

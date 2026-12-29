@@ -1,764 +1,627 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import {
-  BarChart3,
-  Crown,
-  Heart,
-  History,
-  ListMusic,
-  Loader2,
-  LogOut,
-  QrCode,
-  Settings,
-  ShieldCheck,
-  Trash2,
-  UserRound,
-  Users,
-} from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { ChevronRight, Heart, History, Image, Library, ListMusic, LogOut, MicVocal, Play, ShieldCheck } from 'lucide-react';
 
 import { api } from '../api/musicApi';
-import { useConfirm } from '../components/common/ConfirmDialog';
-import { ErrorState } from '../components/common/ErrorState';
-import { useToast } from '../components/common/Toast';
-import { TransitionSettings } from '../components/AutoMix/TransitionSettings';
-import { Cover } from '../components/common/Cover';
-import { MediaCard } from '../components/common/MediaCard';
-import { TrackList } from '../components/common/TrackList';
 import { FollowButton } from '../components/Follow/FollowButton';
-import { AccentSettings, SimpleModeToggle } from '../components/settings/AccentSettings';
-import { DataSaverSettings } from '../components/settings/DataSaverSettings';
+import { useConfirm } from '../components/common/ConfirmDialog';
+import { Cover } from '../components/common/Cover';
+import { CardsSkeleton, TracksSkeleton, usePlayList } from '../components/common/Detail';
+import { ErrorState } from '../components/common/ErrorState';
+import { MediaCard } from '../components/common/MediaCard';
+import { useToast } from '../components/common/Toast';
+import { TrackList } from '../components/common/TrackList';
+import { AppearanceSettings } from '../components/settings/AppearanceSettings';
+import { PlaybackSettings } from '../components/settings/PlaybackSettings';
+import { Bars, Meter, StatTile, TILES } from '../components/ui/charts';
+import {
+  Button,
+  EmptyState,
+  PlayButton,
+  SearchField,
+  SectionTitle,
+  Tabs,
+  TextArea,
+  TextField,
+} from '../components/ui/ui';
 import { useHistory, useLibrary, type AsyncState } from '../hooks/useMusicApi';
-import { PairingView } from './Pairing';
+import { intlLocale, t } from '../i18n';
 import { useAuthStore } from '../store/authStore';
 import { useFollows } from '../store/followsStore';
 import { usePlayer } from '../store/playerStore';
-import { useSubscriptionStore } from '../store/subscriptionStore';
+import { useRouter } from '../store/routerStore';
 import type { AuthUser } from '../types/auth';
-import type { HistoryEntry, Library, ViewName } from '../types/music';
+import type { HistoryEntry, Library as LibraryData } from '../types/music';
+import { countTracks, formatDate, formatListening, formatNumber } from '../utils/format';
 import { computeProfileStats } from '../utils/profileStats';
+import { canPublish, isAdmin } from '../utils/roles';
+import { coverOf } from '../utils/track';
+import { PairingView } from './Pairing';
 
-type Tab = 'account' | 'playlists' | 'favorites' | 'settings' | 'history' | 'stats' | 'followers' | 'pairing';
+type Tab = 'account' | 'playlists' | 'favorites' | 'settings' | 'history' | 'stats' | 'followers' | 'devices';
 
-const TABS: Array<{ id: Tab; label: string; icon: typeof UserRound }> = [
-  { id: 'account', label: 'Compte', icon: UserRound },
-  { id: 'playlists', label: 'Playlists', icon: ListMusic },
-  { id: 'favorites', label: 'Favoris', icon: Heart },
-  { id: 'settings', label: 'Paramètres', icon: Settings },
-  { id: 'history', label: 'Historique', icon: History },
-  { id: 'stats', label: 'Statistiques', icon: BarChart3 },
-  { id: 'followers', label: 'Abonnés', icon: Users },
-  { id: 'pairing', label: 'Appariement', icon: QrCode },
+const TABS: Array<{ value: Tab; label: string }> = [
+  { value: 'account', label: 'Compte' },
+  { value: 'playlists', label: 'Playlists' },
+  { value: 'favorites', label: 'Favoris' },
+  { value: 'settings', label: 'Paramètres' },
+  { value: 'history', label: 'Historique' },
+  { value: 'stats', label: 'Statistiques' },
+  { value: 'followers', label: 'Abonnés' },
+  { value: 'devices', label: 'Appareils' },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
-  utilisateur: 'Auditeur',
-  artiste: 'Artiste',
-  developper: 'Développeur',
-  admin: 'Admin',
+  utilisateur: 'Compte auditeur',
+  artiste: 'Compte artiste',
+  developper: 'Compte développeur',
+  admin: 'Administration',
 };
 
-interface ProfileProps {
-  onSelectPlaylist: (id: string) => void;
-  onNavigate: (view: ViewName) => void;
-}
+const GOLD = { '--tint-base': '#7A5A12', '--tint-light': '#F3DFA6' } as CSSProperties;
 
-/** Profil du compte : identité, bibliothèque, réglages, historique et abonnements. */
-export function Profile({ onSelectPlaylist, onNavigate }: ProfileProps) {
+const failure = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
+/** Profil du compte : identité, réglages, écoutes et appareils. */
+export function Profile({ tab }: { tab?: string }) {
   const user = useAuthStore((s) => s.user);
-  const [tab, setTab] = useState<Tab>('account');
-  const [historyRevision, setHistoryRevision] = useState(0);
-  const library = useLibrary();
-  const history = useHistory(historyRevision);
-  const premium = useSubscriptionStore((s) => s.entitlement.active);
-
+  const following = useFollows((s) => s.following.length);
+  const go = useRouter((s) => s.go);
+  const active = TABS.find((item) => item.value === tab)?.value ?? 'account';
   if (!user) return null;
 
   return (
-    <div className="px-4 py-6 md:px-6">
-      <section className="flex flex-col gap-4 rounded-panel bg-gradient-to-br from-primary/25 via-elevated to-panel p-5 sm:flex-row sm:items-center md:p-6">
-        <Avatar user={user} className="h-20 w-20 shrink-0 text-2xl" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-widest text-white/60">Profil</p>
-          <h2 className="truncate text-2xl font-extrabold tracking-tight text-white md:text-3xl">
-            {user.name || 'Auditeur'}
-          </h2>
-          <p className="truncate text-sm text-muted">{user.email}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="w-fit rounded-full bg-black/30 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-subtle">
-            {ROLE_LABELS[user.role] ?? user.role}
-          </span>
-          <button
-            type="button"
-            onClick={() => onNavigate('subscription')}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
-              premium
-                ? 'bg-primary text-primary-contrast hover:brightness-110'
-                : 'border border-primary/50 text-primary hover:bg-primary/10'
-            }`}
-          >
-            <Crown size={14} /> {premium ? 'Premium actif' : 'Passer Premium'}
-          </button>
-          {user.role === 'admin' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('admin')}
-              className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-contrast transition hover:brightness-110"
-            >
-              <ShieldCheck size={14} /> Administration
-            </button>
-          )}
-        </div>
-      </section>
-
-      <div className="scrollbar-thin mt-6 flex gap-1 overflow-x-auto border-b border-line">
-        {TABS.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition ${
-                active
-                  ? 'border-primary text-white'
-                  : 'border-transparent text-muted hover:text-white'
-              }`}
-            >
-              <Icon size={16} />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="pt-6">
-        {tab === 'account' && <AccountTab user={user} />}
-        {tab === 'playlists' && (
-          <PlaylistsTab library={library} onSelect={onSelectPlaylist} onNavigate={onNavigate} />
-        )}
-        {tab === 'favorites' && <FavoritesTab library={library} />}
-        {tab === 'settings' && <SettingsTab />}
-        {tab === 'history' && (
-          <HistoryTab
-            history={history}
-            onCleared={() => setHistoryRevision((value) => value + 1)}
+    <div className="relative pb-12" style={GOLD}>
+      <div className="tint-top absolute inset-x-0 top-0 h-[230px]" />
+      <div className="relative px-4 md:px-7">
+        <header className="flex flex-wrap items-center gap-4 pt-6 md:gap-[22px] md:pt-[30px]">
+          <Cover
+            imageUrl={user.avatar_url ?? undefined}
+            rounded="full"
+            fallback="profile"
+            className="h-[76px] w-[76px] md:h-[104px] md:w-[104px]"
           />
-        )}
-        {tab === 'stats' && <StatsTab history={history} library={library} />}
-        {tab === 'followers' && <FollowersTab onNavigate={onNavigate} />}
-        {tab === 'pairing' && <PairingView />}
+          <div className="min-w-0 flex-1 basis-[210px]">
+            <h1 className="truncate pb-1 text-[34px] font-black leading-none md:text-[46px]">
+              {user.name || t('Mon profil')}
+            </h1>
+            <p className="mt-1 font-medium text-subtle">
+              {t(ROLE_LABELS[user.role] ?? user.role)}
+              {following > 0 &&
+                ` · ${following > 1 ? t('{n} abonnements', { n: following }) : t('{n} abonnement', { n: following })}`}
+            </p>
+          </div>
+          {isAdmin(user) && (
+            <Button kind="light" icon={ShieldCheck} onClick={() => go('admin')}>
+              {t('Administration')}
+            </Button>
+          )}
+        </header>
+        <Tabs
+          label={t('Sections du profil')}
+          options={TABS}
+          value={active}
+          onChange={(value) => useRouter.getState().replace({ view: 'profile', tab: value })}
+          className="mt-4"
+        />
+        <div className="pt-7">
+          {active === 'account' && <AccountTab user={user} />}
+          {active === 'playlists' && <PlaylistsTab />}
+          {active === 'favorites' && <FavoritesTab />}
+          {active === 'settings' && <SettingsTab />}
+          {active === 'history' && <HistoryTab />}
+          {active === 'stats' && <StatsTab />}
+          {active === 'followers' && <FollowersTab />}
+          {active === 'devices' && <PairingView />}
+        </div>
       </div>
     </div>
   );
 }
 
-function Avatar({ user, className = '' }: { user: AuthUser; className?: string }) {
-  if (user.avatar_url) {
-    return (
-      <img
-        src={user.avatar_url}
-        alt=""
-        className={`rounded-full border-2 border-white/10 object-cover ${className}`}
-      />
-    );
-  }
+function Info({ label, value }: { label: string; value: string }) {
   return (
-    <Cover
-      seed={user.id}
-      title={user.name ?? user.email}
-      rounded="full"
-      fallback="profile"
-      className={className}
-    />
+    <div className="flex justify-between gap-5 border-b border-line py-3.5">
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 truncate font-bold">{value}</dd>
+    </div>
   );
 }
 
 function AccountTab({ user }: { user: AuthUser }) {
   const setUser = useAuthStore((s) => s.setUser);
-  const ask = useConfirm();
+  const toast = useToast();
+  const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(user.name ?? '');
   const [bio, setBio] = useState(user.bio ?? '');
-  const [avatarUrl, setAvatarUrl] = useState(user.avatar_url ?? '');
+  const [avatar, setAvatar] = useState(user.avatar_url ?? '');
   const [busy, setBusy] = useState(false);
-  const toast = useToast();
+  const [uploading, setUploading] = useState(false);
 
-  // Après un enregistrement, le store renvoie l'utilisateur à jour.
+  // Après un enregistrement, le compte à jour revient du serveur.
   useEffect(() => {
     setName(user.name ?? '');
     setBio(user.bio ?? '');
-    setAvatarUrl(user.avatar_url ?? '');
+    setAvatar(user.avatar_url ?? '');
   }, [user]);
 
   const dirty =
-    name.trim() !== (user.name ?? '') ||
-    bio.trim() !== (user.bio ?? '') ||
-    avatarUrl.trim() !== (user.avatar_url ?? '');
+    name.trim() !== (user.name ?? '') || bio.trim() !== (user.bio ?? '') || avatar !== (user.avatar_url ?? '');
+
+  const upload = async (picked?: File) => {
+    if (!picked) return;
+    if (!picked.type.startsWith('image/')) {
+      toast.error(t('Seules les images sont acceptées.'));
+      return;
+    }
+    if (picked.size > 5 * 1024 * 1024) {
+      toast.error(t('La limite est de 5 Mo par image.'));
+      return;
+    }
+    setUploading(true);
+    try {
+      setAvatar(await api.uploadImage(picked, 'avatars'));
+      toast.success(t('Photo envoyée : enregistre pour la publier.'));
+    } catch (error) {
+      toast.error(failure(error, t('Envoi impossible.')));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) {
-      toast.error('Le nom est requis.');
-      return;
-    }
-    const ok = await ask({
-      title: 'Enregistrer les modifications du profil ?',
-      description: 'Ton nom, ta bio et ta photo seront visibles par les autres utilisateurs.',
-      confirmLabel: 'Enregistrer',
-    });
-    if (!ok) return;
     setBusy(true);
     try {
-      const updated = await api.updateProfile({
-        name: name.trim(),
-        bio: bio.trim(),
-        avatarUrl: avatarUrl.trim(),
-      });
-      setUser(updated);
-      toast.success('Profil mis à jour.');
+      setUser(await api.updateProfile({ name: name.trim(), bio: bio.trim(), avatarUrl: avatar }));
+      toast.success(t('Profil mis à jour.'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Mise à jour impossible.');
+      toast.error(failure(error, t('Mise à jour impossible.')));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <form onSubmit={submit} className="space-y-4">
-        <label className="block">
-          <span className="mb-1 block text-sm font-semibold text-white">Nom affiché</span>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={80}
-            className="w-full rounded-card border border-line bg-elevated px-3 py-2 text-sm text-white placeholder:text-muted focus:border-primary focus:outline-none"
+    <div className="grid items-start gap-x-14 gap-y-10 c-2xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+      <form onSubmit={submit}>
+        <SectionTitle>{t('Ta fiche')}</SectionTitle>
+        <TextField
+          label={t('Nom affiché')}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={80}
+          autoComplete="nickname"
+          wrapClassName="mt-5"
+        />
+        <TextArea
+          label={t('Bio')}
+          value={bio}
+          onChange={(event) => setBio(event.target.value)}
+          rows={4}
+          maxLength={500}
+          placeholder={t('Quelques mots sur ce que tu écoutes')}
+          hint={`${bio.length}/500`}
+          wrapClassName="mt-4"
+        />
+        <div className="mt-5 flex items-center gap-4">
+          <Cover
+            imageUrl={avatar || undefined}
+            rounded="full"
+            fallback="profile"
+            className="h-16 w-16"
           />
-        </label>
-
-        <label className="block">
-          <span className="mb-1 block text-sm font-semibold text-white">Bio</span>
-          <textarea
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            rows={4}
-            maxLength={500}
-            placeholder="Quelques mots sur votre univers musical…"
-            className="w-full resize-y rounded-card border border-line bg-elevated px-3 py-2 text-sm text-white placeholder:text-muted focus:border-primary focus:outline-none"
-          />
-          <span className="mt-1 block text-right text-[11px] text-muted">{bio.length}/500</span>
-        </label>
-
-        <label className="block">
-          <span className="mb-1 block text-sm font-semibold text-white">Avatar (URL)</span>
-          <input
-            value={avatarUrl}
-            onChange={(event) => setAvatarUrl(event.target.value)}
-            placeholder="https://…"
-            className="w-full rounded-card border border-line bg-elevated px-3 py-2 text-sm text-white placeholder:text-muted focus:border-primary focus:outline-none"
-          />
-        </label>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="submit"
-            disabled={busy || !dirty || !name.trim()}
-            className="rounded-full bg-primary px-5 py-2 text-sm font-bold text-black transition enabled:hover:scale-105 disabled:opacity-40"
-          >
-            {busy ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
-        </div>
-      </form>
-
-      <aside className="rounded-panel border border-line bg-card p-4">
-        <div className="flex items-center gap-3">
-          <Avatar user={user} className="h-14 w-14 text-lg" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">{user.name || 'Auditeur'}</p>
-            <p className="text-xs text-muted">{ROLE_LABELS[user.role] ?? user.role}</p>
-          </div>
-        </div>
-        <dl className="mt-4 space-y-3 text-sm">
-          <div>
-            <dt className="text-xs text-muted">Adresse e-mail</dt>
-            <dd className="truncate text-white">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted">Membre depuis</dt>
-            <dd className="text-white">{formatDate(user.created_at)}</dd>
-          </div>
-          {user.birth_date && (
-            <div>
-              <dt className="text-xs text-muted">Date de naissance</dt>
-              <dd className="text-white">{formatDate(user.birth_date)}</dd>
-            </div>
+          <Button kind="soft" icon={Image} busy={uploading} onClick={() => file.current?.click()}>
+            {avatar ? t('Changer la photo') : t('Ajouter une photo')}
+          </Button>
+          {avatar && (
+            <button type="button" onClick={() => setAvatar('')} className="font-bold text-danger hover:underline">
+              {t('Retirer')}
+            </button>
           )}
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              void upload(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </div>
+        <Button type="submit" busy={busy} disabled={!dirty || !name.trim() || uploading} className="mt-7">
+          {t('Enregistrer')}
+        </Button>
+      </form>
+      <section>
+        <SectionTitle>{t('Tes infos')}</SectionTitle>
+        <dl className="mt-2">
+          <Info label={t('Adresse e-mail')} value={user.email} />
+          {user.created_at && <Info label={t('Membre depuis')} value={formatDate(user.created_at)} />}
+          {user.birth_date && <Info label={t('Date de naissance')} value={formatDate(user.birth_date)} />}
+          <Info label={t('Type de compte')} value={t(ROLE_LABELS[user.role] ?? user.role)} />
         </dl>
-      </aside>
+      </section>
     </div>
   );
 }
 
-function PlaylistsTab({
-  library,
-  onSelect,
-  onNavigate,
-}: {
-  library: AsyncState<Library>;
-  onSelect: (id: string) => void;
-  onNavigate: (view: ViewName) => void;
-}) {
-  if (library.loading && !library.data) return <Loading label="Chargement des playlists…" />;
-  if (library.error) {
+function PlaylistsTab() {
+  const { data, loading, error, retry } = useLibrary();
+  const go = useRouter((s) => s.go);
+  if (loading && !data) return <CardsSkeleton />;
+  if (!data) return <ErrorState title={t('Playlists indisponibles')} error={error} onRetry={retry} />;
+  const { playlists } = data;
+  const manage = (
+    <Button kind="soft" icon={Library} onClick={() => go('library')}>
+      {t('Gérer dans la bibliothèque')}
+    </Button>
+  );
+  if (playlists.length === 0) {
     return (
-      <ErrorState
-        title="Playlists indisponibles"
-        error={library.error}
-        onRetry={library.retry}
-      />
+      <EmptyState icon={ListMusic} title={t('Aucune playlist')} action={manage}>
+        {t('Crée une playlist pour regrouper tes morceaux.')}
+      </EmptyState>
     );
   }
-
-  const playlists = library.data?.playlists ?? [];
   return (
-    <section>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-xl font-bold text-white">Vos playlists</h3>
-          <p className="text-sm text-muted">{playlists.length} playlist(s)</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('library')}
-          className="rounded-full bg-elevated px-4 py-2 text-sm font-semibold text-white transition hover:bg-line"
-        >
-          Gérer dans la bibliothèque
-        </button>
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[22px] font-black">
+          {playlists.length > 1
+            ? t('{n} playlists', { n: playlists.length })
+            : t('{n} playlist', { n: playlists.length })}
+        </h2>
+        {manage}
       </div>
-      {playlists.length === 0 ? (
-        <p className="text-sm text-muted">
-          Aucune playlist pour l’instant. Créez-en une depuis la bibliothèque.
-        </p>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-          {playlists.map((playlist) => (
-            <MediaCard
-              key={playlist.id}
-              seed={playlist.id}
-              title={playlist.title}
-              subtitle={playlist.description}
-              imageUrl={playlist.coverUrl}
-              onSelect={() => onSelect(playlist.id)}
-            />
-          ))}
-        </div>
-      )}
-    </section>
+      <div className="mt-5 grid grid-cols-2 gap-x-[18px] gap-y-6 c-md:grid-cols-4 c-2xl:grid-cols-6">
+        {playlists.map((playlist) => (
+          <MediaCard
+            key={playlist.id}
+            title={playlist.title}
+            subtitle={playlist.description}
+            imageUrl={playlist.coverUrl}
+            onSelect={() => go('playlist', { id: playlist.id })}
+            className="w-full"
+          />
+        ))}
+      </div>
+    </>
   );
 }
 
-function FavoritesTab({ library }: { library: AsyncState<Library> }) {
-  if (library.loading && !library.data) return <Loading label="Chargement des favoris…" />;
-  if (library.error) {
+function FavoritesTab() {
+  const { data, loading, error, retry } = useLibrary();
+  const [query, setQuery] = useState('');
+  const liked = data?.liked ?? [];
+  const { playing, toggle } = usePlayList(liked);
+  if (loading && !data) return <TracksSkeleton rows={8} />;
+  if (!data) return <ErrorState title={t('Favoris indisponibles')} error={error} onRetry={retry} />;
+  if (liked.length === 0) {
     return (
-      <ErrorState title="Favoris indisponibles" error={library.error} onRetry={library.retry} />
+      <EmptyState icon={Heart} title={t('Aucun titre liké')}>
+        {t('Touche le cœur d’un morceau pour le garder ici.')}
+      </EmptyState>
     );
   }
-
-  const liked = library.data?.liked ?? [];
+  const needle = query.trim().toLowerCase();
+  const shown = liked.filter((track) => `${track.title} ${track.artist.name}`.toLowerCase().includes(needle));
   return (
-    <section>
-      <h3 className="text-xl font-bold text-white">Titres likés</h3>
-      <p className="mb-4 text-sm text-muted">{liked.length} titre(s)</p>
-      {liked.length === 0 ? (
-        <p className="text-sm text-muted">
-          Aucun favori pour l’instant : cliquez sur le cœur d’un morceau.
-        </p>
-      ) : (
-        <TrackList tracks={liked} />
-      )}
-    </section>
+    <>
+      <div className="flex flex-wrap items-center gap-[18px]">
+        <PlayButton size={52} playing={playing} onClick={toggle} />
+        <h2 className="flex-1 text-[22px] font-black">{countTracks(liked.length)}</h2>
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder={t('Chercher dans tes favoris')}
+          className="w-full sm:w-[260px]"
+        />
+      </div>
+      <TrackList
+        tracks={shown}
+        context={needle ? undefined : liked}
+        numbered
+        columns={['album', 'bpm']}
+        className="-mx-2 mt-4 md:-mx-3"
+      />
+      {shown.length === 0 && <p className="py-8 text-center text-muted">{t('Aucun résultat')}</p>}
+    </>
   );
 }
 
 function SettingsTab() {
   const logout = useAuthStore((s) => s.logout);
-
+  const link = 'flex w-full items-center justify-between gap-4 border-b border-line py-4 text-left font-bold hover:text-accent-text';
   return (
-    <div className="max-w-2xl space-y-4">
-      <section className="overflow-hidden rounded-panel border border-line bg-card">
-        <TransitionSettings />
-        <div className="border-t border-line">
-          <AccentSettings />
-        </div>
-        <div className="border-t border-line">
-          <SimpleModeToggle />
-        </div>
-        <div className="border-t border-line">
-          <DataSaverSettings />
-        </div>
+    <div className="grid items-start gap-x-14 gap-y-9 c-2xl:grid-cols-2">
+      <section>
+        <SectionTitle>{t('Lecture')}</SectionTitle>
+        <PlaybackSettings />
       </section>
-
-      <section className="rounded-panel border border-line bg-card px-4 py-4">
-        <p className="text-sm font-semibold text-white">Confidentialité</p>
-        <p className="mb-3 mt-1 text-xs text-muted">
-          Quelles données Mixify traite, pourquoi, et comment les supprimer.
-        </p>
-        <a
-          href="/privacy"
-          className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-semibold text-white transition hover:border-primary hover:text-primary"
-        >
-          <ShieldCheck size={16} /> Politique de confidentialité
+      <section>
+        <SectionTitle>{t('Apparence')}</SectionTitle>
+        <AppearanceSettings />
+      </section>
+      <section>
+        <SectionTitle>{t('Confidentialité')}</SectionTitle>
+        <a href="/privacy" className={link}>
+          {t('Politique de confidentialité')}
+          <ChevronRight size={20} className="text-muted" />
         </a>
-      </section>
-
-      <section className="rounded-panel border border-line bg-card px-4 py-4">
-        <p className="text-sm font-semibold text-white">Session</p>
-        <p className="mb-3 mt-1 text-xs text-muted">
-          Déconnecte ce navigateur. Votre historique et vos abonnements restent liés au compte.
-        </p>
-        <button
-          type="button"
-          onClick={logout}
-          className="flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-semibold text-white transition hover:border-danger hover:text-danger"
-        >
-          <LogOut size={16} /> Se déconnecter
+        <button type="button" onClick={logout} className={link}>
+          {t('Se déconnecter de ce navigateur')}
+          <LogOut size={20} className="text-muted" />
         </button>
       </section>
     </div>
   );
 }
 
-function HistoryTab({
-  history,
-  onCleared,
-}: {
-  history: AsyncState<HistoryEntry[]>;
-  onCleared: () => void;
-}) {
-  const playTrack = usePlayer((s) => s.playTrack);
+/** « Aujourd'hui », « Hier », puis la date. */
+function dayLabel(iso: string): string {
+  const date = new Date(iso);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === new Date().toDateString()) return t("Aujourd'hui");
+  if (date.toDateString() === yesterday.toDateString()) return t('Hier');
+  return formatDate(iso);
+}
+
+function HistoryRow({ entry }: { entry: HistoryEntry }) {
+  const { track } = entry;
+  const time = new Date(entry.playedAt).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' });
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={!track}
+        onClick={() => track && void usePlayer.getState().playTrack(track)}
+        title={track ? undefined : t('Morceau externe : lecture indisponible')}
+        className="group flex h-[58px] w-full items-center gap-3.5 rounded-card px-2 text-left enabled:hover:bg-elevated disabled:opacity-60 md:px-3"
+      >
+        <Cover imageUrl={entry.coverUrl ?? coverOf(track)} className="h-[42px] w-[42px] !rounded-[5px]" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-bold">{entry.title}</span>
+          <span className="block truncate text-sm text-muted">{entry.artist}</span>
+        </span>
+        <Play size={16} fill="currentColor" className="opacity-0 group-enabled:group-hover:opacity-100" />
+        <span className="w-12 text-right text-sm tabular-nums text-muted">{time}</span>
+      </button>
+    </li>
+  );
+}
+
+function HistoryTab() {
+  const [revision, setRevision] = useState(0);
+  const { data, loading, error, retry } = useHistory(revision);
   const ask = useConfirm();
   const toast = useToast();
   const [clearing, setClearing] = useState(false);
 
   const clear = async () => {
     const ok = await ask({
-      title: 'Effacer tout votre historique d’écoute ?',
-      description: 'Cette action est définitive et supprime aussi tes statistiques d’écoute.',
-      confirmLabel: 'Effacer',
+      title: t('Effacer tout ton historique ?'),
+      description: t('Cette action est définitive et supprime aussi tes statistiques d’écoute.'),
+      confirmLabel: t('Tout effacer'),
       danger: true,
     });
     if (!ok) return;
     setClearing(true);
     try {
       await api.clearHistory();
-      onCleared();
-      toast.success('Historique effacé.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Suppression impossible');
+      setRevision((value) => value + 1);
+      toast.success(t('Historique effacé.'));
+    } catch (cause) {
+      toast.error(failure(cause, t('Suppression impossible')));
     } finally {
       setClearing(false);
     }
   };
 
-  const entries = history.data ?? [];
-
-  return (
-    <section>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="text-xl font-bold text-white">Historique</h3>
-          <p className="text-sm text-muted">{entries.length} écoute(s) récente(s)</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void clear()}
-          disabled={clearing || entries.length === 0}
-          className="flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-semibold text-muted transition hover:border-danger hover:text-danger disabled:opacity-40"
-        >
-          <Trash2 size={16} /> {clearing ? 'Suppression…' : 'Tout effacer'}
-        </button>
-      </div>
-
-      {history.loading && !history.data ? (
-        <Loading label="Chargement de l’historique…" />
-      ) : entries.length === 0 ? (
-        <p className="text-sm text-muted">
-          Votre historique est vide : lancez un morceau pour le remplir.
-        </p>
-      ) : (
-        <ul className="divide-y divide-line">
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <button
-                type="button"
-                disabled={!entry.track}
-                onClick={() => entry.track && void playTrack(entry.track)}
-                title={entry.track ? `Réécouter ${entry.title}` : 'Morceau externe : lecture indisponible'}
-                className="flex w-full items-center gap-3 py-3 text-left transition enabled:hover:bg-elevated disabled:cursor-default"
-              >
-                <Cover
-                  seed={entry.track?.id ?? entry.id}
-                  title={entry.title}
-                  imageUrl={entry.coverUrl ?? entry.track?.album?.coverUrl ?? entry.track?.coverUrl}
-                  className="h-11 w-11 shrink-0 text-xs"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-white">{entry.title}</p>
-                  <p className="truncate text-xs text-muted">{entry.artist}</p>
-                </div>
-                <span className="shrink-0 text-[11px] text-muted">
-                  {formatDate(entry.playedAt)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {history.error && (
-        <ErrorState
-          title="Historique indisponible"
-          error={history.error}
-          onRetry={history.retry}
-        />
-      )}
-    </section>
-  );
-}
-
-function StatsTab({
-  history,
-  library,
-}: {
-  history: AsyncState<HistoryEntry[]>;
-  library: AsyncState<Library>;
-}) {
-  if (history.loading && !history.data) return <Loading label="Calcul des statistiques…" />;
-  if (history.error) {
+  if (loading && !data) return <TracksSkeleton rows={8} />;
+  if (error) return <ErrorState title={t('Historique indisponible')} error={error} onRetry={retry} />;
+  if (!data || data.length === 0) {
     return (
-      <ErrorState
-        title="Statistiques indisponibles"
-        error={history.error}
-        onRetry={history.retry}
-      />
+      <EmptyState icon={History} title={t('Rien écouté pour le moment')}>
+        {t('Lance un morceau : il apparaîtra ici.')}
+      </EmptyState>
     );
   }
+  const days = new Map<string, HistoryEntry[]>();
+  for (const entry of data) {
+    const label = dayLabel(entry.playedAt);
+    days.set(label, [...(days.get(label) ?? []), entry]);
+  }
+  return (
+    <>
+      {[...days].map(([label, entries], index) => (
+        <section key={label} className={index > 0 ? 'mt-6' : ''}>
+          <div className="mb-2 flex items-baseline justify-between gap-4">
+            <h2 className="text-xl font-black">{label}</h2>
+            {index === 0 && (
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={() => void clear()}
+                className="font-bold text-danger hover:underline disabled:opacity-45"
+              >
+                {t('Tout effacer')}
+              </button>
+            )}
+          </div>
+          <ul className="-mx-2 md:-mx-3">
+            {entries.map((entry) => (
+              <HistoryRow key={entry.id} entry={entry} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
 
-  const entries = history.data ?? [];
-  const stats = computeProfileStats(entries);
+function StatsTab() {
+  const history: AsyncState<HistoryEntry[]> = useHistory();
+  const library: AsyncState<LibraryData> = useLibrary();
+  const { data, loading, error, retry } = history;
+  if (loading && !data) return <CardsSkeleton />;
+  if (error) return <ErrorState title={t('Statistiques indisponibles')} error={error} onRetry={retry} />;
+  if (!data || data.length === 0) {
+    return (
+      <EmptyState icon={History} title={t('Pas encore de statistiques')}>
+        {t('Elles apparaîtront dès tes premières écoutes.')}
+      </EmptyState>
+    );
+  }
+  const stats = computeProfileStats(data);
+  // Photo d'un artiste suivi, sinon une pochette écoutée.
+  const following = useFollows.getState().following;
+  const pictureOf = (name: string) =>
+    following.find((artist) => artist.name === name)?.imageUrl ??
+    data.find((entry) => entry.artist === name && entry.coverUrl)?.coverUrl;
+  const genrePlays = data.filter((entry) => entry.genre).length;
   const liked = library.data?.liked.length ?? 0;
 
-  const cards = [
-    { label: 'Écoutes', value: String(stats.plays) },
-    { label: 'Temps d’écoute', value: formatListening(stats.listeningMs) },
-    { label: 'Artistes', value: String(stats.uniqueArtists) },
-    { label: 'Titres distincts', value: String(stats.uniqueTracks) },
-    { label: '7 derniers jours', value: String(stats.last7Days) },
-    { label: 'Favoris', value: String(liked) },
-  ];
-
   return (
-    <div className="space-y-8">
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {cards.map((card) => (
-          <div key={card.label} className="rounded-panel border border-line bg-card p-4">
-            <p className="text-xs text-muted">{card.label}</p>
-            <p className="mt-1 text-xl font-extrabold text-white">{card.value}</p>
-          </div>
-        ))}
-      </section>
-
-      {entries.length === 0 ? (
-        <p className="text-sm text-muted">
-          Les statistiques apparaîtront dès vos premières écoutes.
-        </p>
-      ) : (
-        <div className="grid gap-8 lg:grid-cols-2">
-          <TopList title="Artistes les plus écoutés" rows={stats.topArtists} />
-          <TopList title="Genres les plus écoutés" rows={stats.topGenres} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TopList({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: Array<{ name: string; plays: number }>;
-}) {
-  const max = rows[0]?.plays ?? 1;
-  return (
-    <section>
-      <h3 className="mb-3 text-lg font-bold text-white">{title}</h3>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted">Pas encore assez de données.</p>
-      ) : (
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <li key={row.name}>
-              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                <span className="truncate text-white">{row.name}</span>
-                <span className="shrink-0 text-xs text-muted">{row.plays} écoute(s)</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-elevated">
-                <div
-                  className="h-full rounded-full bg-primary"
-                  style={{ width: `${Math.max(4, (row.plays / max) * 100)}%` }}
+    <>
+      <div className={TILES}>
+        <StatTile gold label={t('Écoutes')} value={stats.plays} detail={data.length >= 200 ? t('Les plus récentes') : undefined} />
+        <StatTile label={t('Temps d’écoute')} value={formatListening(stats.listeningMs)} />
+        <StatTile label={t('Artistes')} value={stats.uniqueArtists} />
+        <StatTile
+          label={t('Titres différents')}
+          value={stats.uniqueTracks}
+          detail={liked > 0 ? t('{n} likés', { n: formatNumber(liked) }) : undefined}
+        />
+      </div>
+      <div className="mt-9 grid gap-x-11 gap-y-9 c-2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <section>
+          <SectionTitle className="mb-4">{t('Ta semaine')}</SectionTitle>
+          <Bars
+            label={t('Écoutes par jour, 7 derniers jours')}
+            height={250}
+            data={stats.week.map(({ day, plays }) => ({
+              value: plays,
+              label: new Date(day).toLocaleDateString(intlLocale(), { weekday: 'short' }).replace('.', ''),
+            }))}
+          />
+        </section>
+        <section>
+          <SectionTitle className="mb-2">{t('Tes artistes')}</SectionTitle>
+          <ul>
+            {stats.topArtists.map(({ name, plays }) => (
+              <li key={name} className="flex items-center gap-3 py-2">
+                <Cover imageUrl={pictureOf(name)} rounded="full" fallback="profile" className="h-[46px] w-[46px]" />
+                <div className="min-w-0">
+                  <p className="truncate font-bold">{name}</p>
+                  <p className="text-sm text-muted">
+                    {plays > 1 ? t('{n} écoutes', { n: plays }) : t('{n} écoute', { n: plays })}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {genrePlays > 0 && (
+          <section>
+            <SectionTitle className="mb-4">{t('Tes genres')}</SectionTitle>
+            <div className="space-y-4">
+              {stats.topGenres.map(({ name, plays }, index) => (
+                <Meter
+                  key={name}
+                  label={name}
+                  value={`${Math.round((plays / genrePlays) * 100)} %`}
+                  ratio={plays / stats.topGenres[0].plays}
+                  gold={index === 0}
                 />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </>
   );
 }
 
-function FollowersTab({ onNavigate }: { onNavigate: (view: ViewName) => void }) {
+function FollowersTab() {
   const user = useAuthStore((s) => s.user);
   const { following, followers, myArtist, loaded, error } = useFollows();
+  const go = useRouter((s) => s.go);
   const toast = useToast();
-  const canPublish =
-    user?.role === 'artiste' || user?.role === 'developper' || user?.role === 'admin';
 
-  // Les erreurs d'abonnement viennent du store : on les remonte en notification.
   useEffect(() => {
     if (error) toast.error(error);
   }, [error, toast]);
 
-  if (!loaded) return <Loading label="Chargement des abonnements…" />;
-
+  if (!loaded) return <CardsSkeleton />;
   return (
-    <div className="space-y-8">
-      <section>
-        <h3 className="text-xl font-bold text-white">Vos abonnés</h3>
-        {myArtist ? (
-          <>
-            <p className="mt-1 text-sm text-muted">
-              {myArtist.name} · {followers.length} abonné(s)
-            </p>
-            {followers.length === 0 ? (
-              <p className="mt-4 text-sm text-muted">
-                Personne ne suit encore votre profil artiste.
-              </p>
-            ) : (
-              <ul className="mt-4 divide-y divide-line">
-                {followers.map((follower) => (
-                  <li key={follower.id} className="flex items-center gap-3 py-3">
-                    <Cover
-                      seed={follower.id}
-                      title={follower.name}
-                      imageUrl={follower.avatarUrl}
-                      rounded="full"
-                      fallback="profile"
-                      className="h-10 w-10 text-xs"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-white">{follower.name}</p>
-                      {follower.followedAt && (
-                        <p className="text-xs text-muted">
-                          Depuis le {formatDate(follower.followedAt)}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        ) : (
-          <div className="mt-3 rounded-panel border border-line bg-card p-5">
-            <p className="text-sm font-semibold text-white">Pas encore de profil artiste</p>
-            <p className="mt-1 text-sm text-muted">
-              Vos abonnés apparaîtront ici dès que votre compte aura un profil artiste.
-            </p>
-            {canPublish && (
-              <button
-                type="button"
-                onClick={() => onNavigate('artist')}
-                className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-bold text-black"
-              >
-                Ouvrir l’espace artiste
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+    <>
+      <SectionTitle action={t('Découvrir des artistes')} onAction={() => go('search')}>
+        {following.length === 0
+          ? t('Tu ne suis personne')
+          : following.length > 1
+            ? t('Tu suis {n} artistes', { n: following.length })
+            : t('Tu suis {n} artiste', { n: following.length })}
+      </SectionTitle>
+      {following.length === 0 ? (
+        <p className="mt-2 text-muted">{t('Suis un artiste depuis sa page pour le retrouver ici.')}</p>
+      ) : (
+        <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-8 c-md:grid-cols-4 c-2xl:grid-cols-6">
+          {following.map((artist) => (
+            <li key={artist.id} className="flex flex-col items-center gap-3 text-center">
+              <MediaCard
+                title={artist.name}
+                shape="circle"
+                imageUrl={artist.imageUrl}
+                verified={artist.verified}
+                onSelect={() => go('artist-page', { id: artist.id })}
+                className="w-full"
+              />
+              <FollowButton artist={artist} />
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <section>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-xl font-bold text-white">Vos abonnements</h3>
-            <p className="text-sm text-muted">{following.length} artiste(s) suivi(s)</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('search')}
-            className="rounded-full bg-elevated px-4 py-2 text-sm font-semibold text-white transition hover:bg-line"
-          >
-            Découvrir des artistes
-          </button>
-        </div>
-
-        {following.length === 0 ? (
-          <p className="text-sm text-muted">
-            Aucun abonnement. Suivez un artiste depuis les résultats de recherche.
+      <SectionTitle className="mt-10">
+        {myArtist && followers.length > 0
+          ? followers.length > 1
+            ? t('Tes {n} abonnés', { n: followers.length })
+            : t('Ton premier abonné')
+          : t('Tes abonnés')}
+      </SectionTitle>
+      {!myArtist ? (
+        <>
+          <p className="mt-2 max-w-xl text-subtle">
+            {t('Ils apparaîtront ici quand tu auras un profil artiste.')}
           </p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {following.map((artist) => (
-              <li key={artist.id} className="flex items-center gap-3 py-3">
-                <Cover
-                  seed={artist.id}
-                  title={artist.name}
-                  imageUrl={artist.imageUrl}
-                  rounded="full"
-                  fallback="profile"
-                  className="h-11 w-11 shrink-0 text-xs"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-white">{artist.name}</p>
-                  <p className="text-xs text-muted">
-                    {artist.followers} abonné{artist.followers > 1 ? 's' : ''}
+          {canPublish(user) && (
+            <Button kind="soft" icon={MicVocal} onClick={() => go('artist')} className="mt-4">
+              {t("Ouvrir l'espace artiste")}
+            </Button>
+          )}
+        </>
+      ) : followers.length === 0 ? (
+        <p className="mt-2 text-muted">{t('Personne ne suit encore ton profil artiste.')}</p>
+      ) : (
+        <ul className="mt-2 grid gap-x-10 c-lg:grid-cols-2">
+          {followers.map((follower) => (
+            <li key={follower.id} className="flex items-center gap-3.5 border-b border-line py-3">
+              <Cover imageUrl={follower.avatarUrl} rounded="full" fallback="profile" className="h-11 w-11" />
+              <div className="min-w-0">
+                <p className="truncate font-bold">{follower.name}</p>
+                {follower.followedAt && (
+                  <p className="text-sm text-muted">
+                    {t('Depuis le {date}', { date: formatDate(follower.followedAt) })}
                   </p>
-                </div>
-                <FollowButton artist={artist} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-    </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
-
-function Loading({ label }: { label: string }) {
-  return (
-    <div className="flex h-40 items-center justify-center gap-3 text-muted">
-      <Loader2 className="animate-spin" size={18} /> {label}
-    </div>
-  );
-}
-
-function formatDate(value?: string | null): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('fr-FR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-function formatListening(ms: number): string {
-  const minutes = Math.round(ms / 60_000);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Bluetooth, Check, Headphones, Loader2, Speaker, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bluetooth, Headphones, Laptop, type LucideIcon } from 'lucide-react';
 
 import {
   getStoredOutputDeviceId,
@@ -7,116 +7,80 @@ import {
   selectAudioOutput,
   type AudioOutputDevice,
 } from '../../audio/output';
+import { t } from '../../i18n';
+import { Equalizer, Modal } from '../ui/ui';
 
-const DEFAULT_OUTPUT: AudioOutputDevice = { deviceId: 'default', label: 'Sortie par défaut' };
-
-/** Choix de la sortie audio : casque Bluetooth, haut-parleurs, sorties de l'appareil. */
-export function OutputMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Choix de la sortie audio : casque, haut-parleurs, autres sorties de l'appareil. */
+export function OutputMenu({ onClose }: { onClose: () => void }) {
   const [devices, setDevices] = useState<AudioOutputDevice[]>([]);
-  const [selected, setSelected] = useState<string | null>(() => getStoredOutputDeviceId());
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    setDevices(await listAudioOutputs());
-  }, []);
+  const selected = getStoredOutputDeviceId() ?? 'default';
 
   useEffect(() => {
-    if (!open) return;
-    void refresh();
-    setSelected(getStoredOutputDeviceId());
-    setError(null);
-    const onChange = () => void refresh();
-    navigator.mediaDevices?.addEventListener?.('devicechange', onChange);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
+    let current = true;
+    const refresh = () => void listAudioOutputs().then((list) => current && setDevices(list));
+    refresh();
+    navigator.mediaDevices?.addEventListener?.('devicechange', refresh);
     return () => {
-      navigator.mediaDevices?.removeEventListener?.('devicechange', onChange);
-      window.removeEventListener('keydown', onKey);
+      current = false;
+      navigator.mediaDevices?.removeEventListener?.('devicechange', refresh);
     };
-  }, [open, refresh, onClose]);
+  }, []);
 
-  if (!open) return null;
-
-  const choose = async (deviceId: string | null) => {
-    setBusy(true);
+  const choose = async (deviceId: string) => {
+    setBusy(deviceId);
     setError(null);
     try {
-      await selectAudioOutput(deviceId);
-      setSelected(deviceId);
+      await selectAudioOutput(deviceId === 'default' ? null : deviceId);
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Changement de sortie impossible.');
-    } finally {
-      setBusy(false);
+      setError(cause instanceof Error ? cause.message : t('Changement de sortie impossible.'));
+      setBusy(null);
     }
   };
 
-  const options = [DEFAULT_OUTPUT, ...devices.filter((device) => device.deviceId !== 'default')];
+  const options: AudioOutputDevice[] = [
+    { deviceId: 'default', label: t('Cet appareil') },
+    ...devices.filter((device) => device.deviceId !== 'default'),
+  ];
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Choisir la sortie audio"
-        onClick={(event) => event.stopPropagation()}
-        className="relative w-full max-w-sm rounded-panel border border-line bg-card p-5 shadow-card"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fermer"
-          className="absolute top-3 right-3 rounded-full p-1.5 text-muted transition hover:bg-elevated hover:text-white"
-        >
-          <X size={18} />
-        </button>
-
-        <h2 className="text-base font-bold text-white">Sortie audio</h2>
-        <p className="mt-1 text-xs leading-snug text-muted">
-          Casque Bluetooth, haut-parleurs ou autre sortie de cet appareil.
+    <Modal title={t('Où écouter ?')} onClose={onClose} width={400}>
+      <ul className="-mx-2">
+        {options.map(({ deviceId, label }) => {
+          const active = selected === deviceId;
+          const Icon: LucideIcon =
+            deviceId === 'default' ? Laptop : /bluetooth/i.test(label) ? Bluetooth : Headphones;
+          return (
+            <li key={deviceId}>
+              <button
+                type="button"
+                disabled={busy !== null}
+                aria-pressed={active}
+                onClick={() => void choose(deviceId)}
+                className={`flex w-full items-center gap-3.5 rounded-card px-2 py-3 text-left font-bold transition hover:bg-line disabled:opacity-60 ${
+                  active ? 'text-accent-text' : ''
+                }`}
+              >
+                <Icon size={22} className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {active && <Equalizer />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {options.length === 1 && (
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          {t('Branche un casque ou une enceinte : il s’affichera ici.')}
         </p>
-
-        <ul className="mt-4 space-y-1">
-          {options.map((option) => {
-            const active = (selected ?? 'default') === option.deviceId;
-            const isBluetooth = /bluetooth/i.test(option.label);
-            const Icon = isBluetooth ? Bluetooth : option.deviceId === 'default' ? Speaker : Headphones;
-            return (
-              <li key={option.deviceId}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void choose(option.deviceId === 'default' ? null : option.deviceId)}
-                  className={`flex w-full items-center gap-3 rounded-card px-3 py-2.5 text-left text-sm transition disabled:opacity-50 ${
-                    active ? 'bg-primary/10 text-white' : 'text-subtle hover:bg-elevated'
-                  }`}
-                >
-                  <Icon size={17} className={active ? 'text-primary' : ''} />
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {active && <Check size={16} className="shrink-0 text-primary" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        {busy && (
-          <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-            <Loader2 size={13} className="animate-spin" /> Changement de sortie…
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="mt-3 text-xs leading-snug text-danger">
-            {error}
-          </p>
-        )}
-      </div>
-    </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </Modal>
   );
 }

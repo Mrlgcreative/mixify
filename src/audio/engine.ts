@@ -3,6 +3,7 @@ import { SoundTouchNode } from '@soundtouchjs/audio-worklet';
 import processorUrl from '@soundtouchjs/audio-worklet/processor?url';
 import { guess } from 'web-audio-beat-detector';
 import type { Track, MixTransition, TransitionMode } from '../types/music';
+import { t } from '../i18n';
 import {
   ALBUM_GAP_SECONDS,
   AUTOMIX_MAX_SECONDS,
@@ -176,7 +177,7 @@ export class AudioEngine {
     const Ctor =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) throw new Error("Web Audio API indisponible sur ce navigateur.");
+    if (!Ctor) throw new Error(t('Web Audio API indisponible sur ce navigateur.'));
 
     // `playback` : tampon de sortie plus large que le défaut `interactive`.
     // Sur Android WebView, le petit tampon provoque des craquements quand le
@@ -245,7 +246,7 @@ export class AudioEngine {
       };
       el.addEventListener('ended', () => this.onElementEnded(deck));
       el.addEventListener('error', () => {
-        if (deck.track) this.events.onError?.(`Flux indisponible : ${deck.track.title}`);
+        if (deck.track) this.events.onError?.(t('Flux indisponible : {title}', { title: deck.track.title }));
       });
       this.decks.push(deck);
     }
@@ -876,7 +877,7 @@ export class AudioEngine {
       };
       const onError = () => {
         cleanup();
-        reject(new Error('Métadonnées indisponibles'));
+        reject(new Error(t('Métadonnées indisponibles')));
       };
       el.addEventListener('loadedmetadata', onLoaded);
       el.addEventListener('error', onError);

@@ -1,80 +1,74 @@
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 
 import { useStories } from '../../hooks/useMusicApi';
+import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
+import { useRouter } from '../../store/routerStore';
+import { canPublish as isPublisher } from '../../utils/roles';
+import { Carousel } from '../common/Carousel';
 import { Cover } from '../common/Cover';
 import { StoriesViewer } from './StoriesViewer';
-import { StoryComposer } from './StoryComposer';
 
-/** Barre de stories en haut de l'accueil : un rond par artiste. */
+const CARD = 'relative h-[152px] w-[116px] shrink-0 overflow-hidden rounded-panel text-left';
+
+/** Stories de l'accueil : une carte par artiste, la plus récente en image. */
 export function StoriesBar() {
-  const { data, retry } = useStories();
+  const { data } = useStories();
   const user = useAuthStore((s) => s.user);
+  const go = useRouter((s) => s.go);
+  const [start, setStart] = useState<number | null>(null);
   const stories = data ?? [];
-  const [viewer, setViewer] = useState<{ start: number } | null>(null);
-  const [composing, setComposing] = useState(false);
-  const canPublish = user?.role === 'artiste' || user?.role === 'admin';
+  const canPublish = isPublisher(user);
+  const groups = stories
+    .map((story, index) => ({ story, index }))
+    .filter(({ story, index }) => stories.findIndex((item) => item.artistId === story.artistId) === index);
 
-  // Regroupe par artiste en gardant l'ordre : les stories récentes d'abord.
-  const groups = new Map<string, { name: string; image?: string; first: number }>();
-  stories.forEach((story, i) => {
-    if (!groups.has(story.artistId)) {
-      groups.set(story.artistId, { name: story.artistName, image: story.artistImage, first: i });
-    }
-  });
-  const groupList = [...groups.entries()];
-
-  if (groupList.length === 0 && !canPublish) return null;
+  if (groups.length === 0 && !canPublish) return null;
 
   return (
-    <section className="mt-4 flex gap-3 overflow-x-auto pb-1" aria-label="Stories">
-      {canPublish && (
-        <button
-          type="button"
-          onClick={() => setComposing(true)}
-          className="flex w-16 flex-none flex-col items-center gap-1"
-          aria-label="Publier une story"
-        >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-primary/70 p-0.5 text-primary">
-            <Plus size={22} />
-          </span>
-          <span className="w-full truncate text-center text-[11px] text-muted">Ta story</span>
-        </button>
-      )}
-      {groupList.map(([artistId, group]) => (
-        <button
-          key={artistId}
-          type="button"
-          onClick={() => setViewer({ start: group.first })}
-          className="flex w-16 flex-none flex-col items-center gap-1"
-          aria-label={`Stories de ${group.name}`}
-        >
-          <span className="h-16 w-16 rounded-full border-2 border-primary p-0.5">
+    <>
+      <Carousel title={t('Stories')}>
+        {canPublish && (
+          <button
+            type="button"
+            onClick={() => go('story-new')}
+            className={`${CARD} flex flex-col justify-end bg-elevated p-3 transition hover:bg-line`}
+          >
+            <span className="absolute left-1/2 top-9 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-contrast">
+              <Plus size={24} />
+            </span>
+            <span className="text-center text-sm font-bold">{t('Ta story')}</span>
+          </button>
+        )}
+        {groups.map(({ story, index }) => (
+          <button
+            key={story.artistId}
+            type="button"
+            onClick={() => setStart(index)}
+            aria-label={t('Story de {name}', { name: story.artistName })}
+            className={`${CARD} group on-dark bg-elevated`}
+          >
+            <img
+              src={story.imageUrl}
+              alt=""
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+            <span className="absolute inset-0 bg-gradient-to-t from-[#0a0a0be0] via-transparent to-transparent" />
             <Cover
-              seed={artistId}
-              title={group.name}
-              imageUrl={group.image}
+              imageUrl={story.artistImage}
               rounded="full"
               fallback="profile"
-              className="h-full w-full text-lg"
+              className="absolute left-2.5 top-2.5 h-[34px] w-[34px] ring-2 ring-primary"
             />
-          </span>
-          <span className="w-full truncate text-center text-[11px] text-muted">{group.name}</span>
-        </button>
-      ))}
-      {viewer && (
-        <StoriesViewer stories={stories} start={viewer.start} onClose={() => setViewer(null)} />
-      )}
-      {composing && (
-        <StoryComposer
-          onClose={() => setComposing(false)}
-          onPublished={() => {
-            setComposing(false);
-            retry();
-          }}
-        />
-      )}
-    </section>
+            <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-2 text-sm font-bold leading-tight">
+              {story.artistName}
+            </span>
+          </button>
+        ))}
+      </Carousel>
+      {start !== null && <StoriesViewer stories={stories} start={start} onClose={() => setStart(null)} />}
+    </>
   );
 }

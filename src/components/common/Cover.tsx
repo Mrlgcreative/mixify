@@ -3,9 +3,7 @@ import { UserRound } from 'lucide-react';
 import { LogoMark } from '../Logo/Logo';
 
 interface CoverProps {
-  /** Conservé pour les appelants historiques : la marque ne varie plus. */
-  seed: string;
-  /** Nom du contenu (accessibilité). */
+  /** Nom du contenu, pour les lecteurs d'écran ; vide si le texte est à côté. */
   title?: string;
   className?: string;
   rounded?: 'card' | 'panel' | 'full';
@@ -15,42 +13,40 @@ interface CoverProps {
   fallback?: 'logo' | 'profile';
 }
 
-/**
- * Pochette : image si fournie, sinon la marque Mixify (ou une icône de profil)
- * sur un champ or.
- */
+const RADIUS = { card: 'rounded-card', panel: 'rounded-panel', full: 'rounded-full' };
+
+/** Pochette : l'image, sinon la marque Mixify (ou un profil) sur fond or. */
 export function Cover({
-  title,
+  title = '',
   className = '',
   rounded = 'card',
   imageUrl,
   fallback = 'logo',
 }: CoverProps) {
-  const radius =
-    rounded === 'full' ? 'rounded-full' : rounded === 'panel' ? 'rounded-panel' : 'rounded-card';
-
+  if (imageUrl) {
+    return (
+      <img
+        src={imageUrl}
+        alt={title}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className={`shrink-0 bg-elevated object-cover ${RADIUS[rounded]} ${className}`}
+      />
+    );
+  }
   return (
     <div
-      aria-label={title}
-      className={`relative flex items-center justify-center overflow-hidden ${radius} ${
-        imageUrl ? '' : 'bg-primary text-primary-contrast'
-      } ${className}`}
-      style={
-        imageUrl
-          ? {
-              backgroundImage: `url(${imageUrl})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }
-          : undefined
-      }
+      role={title ? 'img' : undefined}
+      aria-label={title || undefined}
+      aria-hidden={title ? undefined : true}
+      className={`flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-contrast ${RADIUS[rounded]} ${className}`}
     >
-      {!imageUrl &&
-        (fallback === 'profile' ? (
-          <UserRound className="h-[42%] w-[42%]" strokeWidth={1.5} />
-        ) : (
-          <LogoMark className="h-[42%] w-[42%]" />
-        ))}
+      {fallback === 'profile' ? (
+        <UserRound className="h-[46%] w-[46%]" strokeWidth={1.8} />
+      ) : (
+        <LogoMark className="h-1/2 w-1/2" />
+      )}
     </div>
   );
 }

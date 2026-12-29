@@ -34,6 +34,7 @@ export interface AdminTrack {
   artist_id?: string | null;
   status?: string | null;
   audio_url?: string | null;
+  cover_url?: string | null;
   duration_ms?: number | null;
   created_at?: string | null;
 }

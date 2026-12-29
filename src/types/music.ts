@@ -42,6 +42,21 @@ export interface ArtistDashboard {
   };
 }
 
+/** Chiffres d'une période. */
+export interface ArtistMetrics {
+  plays: number;
+  listeners: number;
+  listeningMs: number;
+  favorites: number;
+}
+
+/** Détail par période ; absent tant que le serveur n'est pas à jour. */
+export interface ArtistInsights {
+  /** 30 valeurs, une par jour, de la plus ancienne à la plus récente. */
+  series: Record<keyof ArtistMetrics, number[]>;
+  periods: Record<'week' | 'month', { current: ArtistMetrics; previous: ArtistMetrics }>;
+}
+
 /** Statistiques d'écoute d'un artiste (miroir de `GET /api/artists/me/stats`). */
 export interface ArtistStats {
   followers: number;
@@ -56,6 +71,7 @@ export interface ArtistStats {
   };
   /** 30 jours UTC glissants, du plus ancien au plus récent. */
   daily: Array<{ date: string; plays: number }>;
+  insights?: ArtistInsights;
   tracks: Array<{
     id: string;
     title: string;
@@ -104,6 +120,9 @@ export interface TrackInput {
   bpm?: number;
   key?: string;
   year?: number;
+  coverUrl?: string;
+  /** Paroles : texte simple ou LRC horodaté ; vide pour les effacer. */
+  lyrics?: string;
 }
 
 export interface Album {
@@ -140,6 +159,8 @@ export interface Track {
   explicit?: boolean;
   /** Identifiant de l'entrée dans une playlist (`playlist_tracks`). */
   playlistEntryId?: string;
+  /** Paroles données par l'artiste (LRC ou texte simple). */
+  lyrics?: string;
 }
 
 export interface Playlist {
@@ -263,12 +284,18 @@ export type ViewName =
   | 'search'
   | 'charts'
   | 'library'
+  | 'liked'
+  | 'playlist'
+  | 'album'
+  | 'artist-page'
+  | 'station'
+  | 'mix-page'
+  | 'story-new'
   | 'mix'
-  | 'pairing'
   | 'artist'
   | 'profile'
-  | 'subscription'
   | 'admin';
+
 /** État du lecteur — miroir du store Zustand. */
 export interface PlayerState {
   queue: Track[];

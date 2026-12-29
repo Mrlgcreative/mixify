@@ -1,80 +1,39 @@
-import { theme } from '../../theme/theme';
+import { LOGO, MARK } from './shapes';
 
-interface LogoProps {
-  size?: number;
-  /** Affiche le nom de la marque à côté du symbole. */
-  withWordmark?: boolean;
-  /** Texte personnalisé (par défaut : celui du thème). */
-  wordmark?: string;
-}
-
-/** Symbole « La Mesure » : trois capsules sur une grille de 100. */
-const CAPSULES = [
-  { x: 0, y: 20, height: 60 },
-  { x: 40, y: 0, height: 100 },
-  { x: 80, y: 10, height: 80 },
-] as const;
-
-/** Symbole seul, à la couleur du texte courant. */
-export function LogoMark({ size, className = '' }: { size?: number; className?: string }) {
+/** Le « m » à trois jambes, seul, à la couleur du texte courant. */
+export function LogoMark({ className = '' }: { className?: string }) {
   return (
     <svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 100"
+      viewBox={`${MARK.x} ${MARK.y} ${MARK.width} ${MARK.height}`}
       role="img"
       aria-label="Mixify"
       fill="currentColor"
       className={className}
     >
-      {CAPSULES.map((capsule) => (
-        <rect
-          key={capsule.x}
-          x={capsule.x}
-          y={capsule.y}
-          width="20"
-          height={capsule.height}
-          rx="10"
-        />
-      ))}
+      <path d={MARK.path} />
     </svg>
   );
 }
 
-/** Mot-symbole : le « x » est le seul or de la marque. */
-function Wordmark({ text }: { text: string }) {
-  const index = text.indexOf('x');
-  if (index < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, index)}
-      <span className="text-primary">{text[index]}</span>
-      {text.slice(index + 1)}
-    </>
-  );
-}
-
 /**
- * Logo Mixify : la marque suit la couleur du texte (jamais l'accent), le
- * mot-symbole reste en minuscules avec son « x » en or.
+ * Logo Mixify. Sur fond sombre, le « x » et son point prennent l'accent ; sur
+ * fond clair, tout le logo est à l'encre (variable `--logo-dancer`).
  */
-export function Logo({ size = 30, withWordmark = true, wordmark }: LogoProps) {
+export function Logo({ height = 40, className = '' }: { height?: number; className?: string }) {
   return (
-    <div className="flex select-none items-center" style={{ gap: size * 0.25 }}>
-      <LogoMark size={size} className="shrink-0 text-text" />
-      {withWordmark && (
-        <span
-          className="font-bold text-text"
-          style={{
-            fontSize: size,
-            letterSpacing: '-0.045em',
-            lineHeight: 0.9,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <Wordmark text={wordmark ?? theme.logo.wordmark} />
-        </span>
-      )}
-    </div>
+    <svg
+      height={height}
+      width={(height * LOGO.width) / LOGO.height}
+      viewBox={`${LOGO.x} ${LOGO.y} ${LOGO.width} ${LOGO.height}`}
+      role="img"
+      aria-label="Mixify"
+      className={`block shrink-0 select-none text-text ${className}`}
+    >
+      <path d={LOGO.letters} fill="currentColor" />
+      <g fill="rgb(var(--logo-dancer))">
+        <path d={LOGO.dancer} />
+        <circle {...LOGO.dot} />
+      </g>
+    </svg>
   );
 }

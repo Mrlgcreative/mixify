@@ -1,101 +1,48 @@
-import { Home, Library, Mic2, Search, BarChart3 } from 'lucide-react';
+import { BarChart2, Home, Library, MicVocal, Search, type LucideIcon } from 'lucide-react';
 
+import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
+import { useRouter } from '../../store/routerStore';
 import type { ViewName } from '../../types/music';
+import { canPublish } from '../../utils/roles';
 
-interface MobileNavProps {
-  view: ViewName;
-  onNavigate: (view: ViewName) => void;
-  /** Barre repliée : Accueil à gauche, Bibliothèque à droite (défilement). */
-  compact?: boolean;
-}
+const TABS: Array<{ view: ViewName; label: string; icon: LucideIcon; also?: ViewName[] }> = [
+  { view: 'home', label: 'Accueil', icon: Home },
+  { view: 'search', label: 'Rechercher', icon: Search },
+  { view: 'charts', label: 'Classement', icon: BarChart2 },
+  { view: 'library', label: 'Bibliothèque', icon: Library, also: ['liked', 'playlist', 'mix'] },
+];
 
-/** Navigation principale sur mobile (la sidebar est masquée en dessous de md). */
-export function MobileNav({ view, onNavigate, compact = false }: MobileNavProps) {
+/** Onglets du bas sur téléphone. */
+export function MobileNav() {
+  const view = useRouter((s) => s.route.view);
+  const go = useRouter((s) => s.go);
   const user = useAuthStore((s) => s.user);
-  const canPublish =
-    user?.role === 'artiste' || user?.role === 'developper' || user?.role === 'admin';
-  // Accueil au centre de la barre (demande produit), Bibliothèque à droite.
-  const items: Array<{ view: ViewName; label: string; icon: typeof Home }> = [
-    { view: 'search', label: 'Rechercher', icon: Search },
-    { view: 'charts', label: 'Classement', icon: BarChart3 },
-    { view: 'home', label: 'Accueil', icon: Home },
-    { view: 'library', label: 'Bibliothèque', icon: Library },
-    ...(canPublish
-      ? [{ view: 'artist' as const, label: 'Artiste', icon: Mic2 }]
-      : []),
-  ];
-
-  // Barre réduite : seuls Accueil et Bibliothèque restent, le lecteur occupe
-  // le centre (voir Player).
-  const compactItems = items.filter((item) => item.view === 'home' || item.view === 'library');
-
+  const tabs = canPublish(user)
+    ? [...TABS, { view: 'artist' as const, label: 'Artiste', icon: MicVocal, also: undefined }]
+    : TABS;
   return (
-    <>
-      {/* Le conteneur ne capture jamais les clics : sans ça, sa zone vide au
-          centre recouvre le lecteur (z-30) et bloque lecture/pause. */}
-      <div className="pointer-events-none fixed inset-x-2 bottom-[calc(8px+env(safe-area-inset-bottom))] z-40 flex h-[60px] items-center justify-between md:hidden">
-        {compactItems.map((item) => {
-          const Icon = item.icon;
-          const active = view === item.view;
-          return (
-            <button
-              key={item.view}
-              type="button"
-              onClick={() => onNavigate(item.view)}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-              aria-hidden={!compact}
-              tabIndex={compact ? undefined : -1}
-              className={`glass flex h-11 w-11 items-center justify-center rounded-full transition-all duration-300 motion-reduce:transition-none ${
-                compact
-                  ? 'pointer-events-auto translate-y-0 opacity-100'
-                  : 'pointer-events-none translate-y-3 opacity-0'
-              } ${active ? 'text-primary' : 'text-muted hover:text-white'}`}
-            >
-              <Icon size={20} />
-            </button>
-          );
-        })}
-      </div>
-
-      <div
-        className={`fixed inset-x-2 bottom-[calc(16px+env(safe-area-inset-bottom))] z-40 flex justify-center transition-all duration-300 motion-reduce:transition-none md:hidden ${
-          compact ? 'pointer-events-none translate-y-24 opacity-0' : 'translate-y-0 opacity-100'
-        }`}
-      >
-        <nav
-          aria-label="Navigation principale"
-          aria-hidden={compact}
-          className="glass relative flex max-w-full items-center gap-1 rounded-full p-1.5"
-        >
-          {items.map((item) => {
-            const Icon = item.icon;
-            const active = view === item.view;
-            return (
-              <button
-                key={item.view}
-                type="button"
-                onClick={() => onNavigate(item.view)}
-                aria-current={active ? 'page' : undefined}
-                tabIndex={compact ? -1 : undefined}
-                className={`group relative z-10 flex h-11 items-center justify-center gap-1.5 rounded-full transition-all duration-300 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
-                  active
-                    ? 'min-w-0 flex-1 bg-primary px-4 text-primary-contrast shadow-[0_8px_20px_rgb(var(--primary)/0.35)]'
-                    : 'w-11 flex-none text-muted hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <Icon size={active ? 18 : 20} className="flex-none" />
-                {active && (
-                  <span className="truncate text-xs font-semibold leading-none">
-                    {item.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-    </>
+    <nav
+      aria-label={t('Navigation principale')}
+      className="fixed inset-x-0 bottom-0 z-40 flex bg-bg px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {tabs.map(({ view: target, label, icon: Icon, also }) => {
+        const active = view === target || also?.includes(view);
+        return (
+          <button
+            key={target}
+            type="button"
+            onClick={() => go(target)}
+            aria-current={active ? 'page' : undefined}
+            className={`flex h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
+              active ? 'text-text' : 'text-muted'
+            }`}
+          >
+            <Icon size={23} fill={active && target === 'home' ? 'currentColor' : 'none'} strokeWidth={active ? 2.4 : 2} />
+            <span className="max-w-full truncate">{t(label)}</span>
+          </button>
+        );
+      })}
+    </nav>
   );
 }

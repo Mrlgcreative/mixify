@@ -1,7 +1,7 @@
 import { api } from '../api/musicApi';
-import { useSubscriptionStore } from '../store/subscriptionStore';
 import type { Track } from '../types/music';
 import { canDownloadNow } from '../utils/dataSaver';
+import { t } from '../i18n';
 
 /**
  * Téléchargements pour la lecture hors ligne.
@@ -66,22 +66,17 @@ export function isDownloaded(trackId: string): boolean {
 
 /** Télécharge un titre (Wi-Fi requis selon les préférences). */
 export async function downloadTrack(track: Track): Promise<void> {
-  if (!useSubscriptionStore.getState().entitlement.active) {
-    // shortcut: un titre déjà téléchargé reste lisible après expiration du
-    // pass ; purger le cache à l'expiration si le hors ligne doit être coupé.
-    throw new Error('Les téléchargements hors ligne sont réservés aux abonnés Premium.');
-  }
   if (!downloadsSupported()) {
-    throw new Error('Le téléchargement hors ligne n’est pas pris en charge par ce navigateur.');
+    throw new Error(t('Le téléchargement hors ligne n’est pas pris en charge par ce navigateur.'));
   }
   if (isDownloaded(track.id)) return;
   if (!canDownloadNow()) {
-    throw new Error('Téléchargement en attente : connectez-vous au Wi-Fi (ou désactivez « Wi-Fi uniquement »).');
+    throw new Error(t('Téléchargement en attente : connectez-vous au Wi-Fi (ou désactivez « Wi-Fi uniquement »).'));
   }
 
   const url = await api.getStreamUrl(track);
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Téléchargement impossible (${response.status}).`);
+  if (!response.ok) throw new Error(t('Téléchargement impossible ({status}).', { status: response.status }));
   const bytes = Number(response.headers.get('content-length')) || undefined;
 
   const cache = await caches.open(CACHE_NAME);

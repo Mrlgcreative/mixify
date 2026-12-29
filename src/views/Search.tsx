@@ -1,213 +1,305 @@
-import { Music, Search as SearchIcon, User, Disc } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { SearchX, X } from 'lucide-react';
 
-import { MediaCard } from '../components/common/MediaCard';
+import { Cover } from '../components/common/Cover';
+import { TracksSkeleton, usePlayList } from '../components/common/Detail';
 import { ErrorState } from '../components/common/ErrorState';
+import { MediaCard } from '../components/common/MediaCard';
 import { TrackList } from '../components/common/TrackList';
-import { FollowButton } from '../components/Follow/FollowButton';
-import { Skeleton, SkeletonCard, SkeletonTrackRow } from '../components/common/Skeleton';
-import { useSearch } from '../hooks/useMusicApi';
-import { usePlayer } from '../store/playerStore';
+import { Chips, EmptyState, Page, PageTitle, PlayButton, SearchField, SectionTitle } from '../components/ui/ui';
+import { useSearch, useTracks } from '../hooks/useMusicApi';
+import { t } from '../i18n';
+import { useRouter } from '../store/routerStore';
+import type { SearchResults, Track } from '../types/music';
+import { coverOf } from '../utils/track';
+import { trackLabel } from '../utils/trackLabel';
+
+type Kind = 'all' | 'tracks' | 'artists' | 'albums' | 'playlists';
+
+const KINDS: Array<{ value: Kind; label: string }> = [
+  { value: 'all', label: 'Tout' },
+  { value: 'tracks', label: 'Titres' },
+  { value: 'artists', label: 'Artistes' },
+  { value: 'albums', label: 'Albums' },
+  { value: 'playlists', label: 'Playlists' },
+];
+
+const GENRES = [
+  { name: 'Rumba', color: '#B4472A' },
+  { name: 'Ndombolo', color: '#1B4C80' },
+  { name: 'Gospel', color: '#53308A' },
+  { name: 'Afrobeat', color: '#17614A' },
+  { name: 'Rap', color: '#A32A51' },
+  { name: 'Amapiano', color: '#0F5C6A' },
+  { name: 'R&B', color: '#7A5A12' },
+  { name: 'Folklore', color: '#6B2D1F' },
+];
+
+const RECENT_KEY = 'mixify.recherches';
+
+function readRecent(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(list: string[]) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* stockage indisponible : l'historique ne survit pas */
+  }
+}
 
 interface SearchViewProps {
   query: string;
-  /** Lance une recherche (genres mis en avant). */
   onSearch: (query: string) => void;
 }
 
-/** Genres locaux mis en avant : un clic lance la recherche correspondante. */
-const GENRES = [
-  { title: 'Rumba', color: 'from-amber-400/25 to-orange-700/20' },
-  { title: 'Ndombolo', color: 'from-rose-400/25 to-red-700/20' },
-  { title: 'Gospel', color: 'from-emerald-400/25 to-teal-700/20' },
-  { title: 'Amapiano', color: 'from-sky-400/25 to-blue-700/20' },
-  { title: 'Rap', color: 'from-violet-400/25 to-fuchsia-700/20' },
-  { title: 'Kolwezi', color: 'from-yellow-300/25 to-amber-700/20' },
-];
-
 export function SearchView({ query, onSearch }: SearchViewProps) {
-  const { data, loading, error, retry } = useSearch(query);
-  const playTrack = usePlayer((s) => s.playTrack);
+  return (
+    <Page>
+      {/* La barre du haut n'existe pas sur téléphone. */}
+      <SearchField
+        tall
+        value={query}
+        onChange={onSearch}
+        placeholder={t('Une chanson, un artiste…')}
+        className="mb-6 md:hidden"
+      />
+      {query.trim() ? <Results query={query} /> : <Explore onSearch={onSearch} />}
+    </Page>
+  );
+}
 
-  if (!query.trim()) {
-    return (
-      <div className="px-4 py-6 md:px-6">
-        <div className="mb-6">
-          <h1 className="mb-1 text-2xl font-bold text-white">Rechercher</h1>
-          <p className="text-sm text-muted">Découvre de nouveaux artistes, albums et titres</p>
-        </div>
-
-        <section>
-          <h2 className="mb-4 text-lg font-semibold text-white">Genres d’ici</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {GENRES.map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                onClick={() => onSearch(item.title)}
-                className={`group relative flex h-24 items-end overflow-hidden rounded-card bg-gradient-to-br p-4 text-left transition hover:scale-[1.02] hover:shadow-lg ${item.color}`}
-              >
-                <span className="text-lg font-bold text-white drop-shadow-lg">{item.title}</span>
-                <div className="absolute right-2 top-2 opacity-50 transition group-hover:opacity-80">
-                  <Music size={20} className="text-white" />
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="px-4 py-6 md:px-6">
-        <div className="mb-6 space-y-2">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-4 w-24" />
-        </div>
-        <section className="mb-8">
-          <Skeleton className="mb-3 h-5 w-16" />
-          <div className="overflow-hidden rounded-card bg-card">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <SkeletonTrackRow key={i} />
-            ))}
-          </div>
-        </section>
-        <section className="mb-8">
-          <Skeleton className="mb-3 h-5 w-24" />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex flex-col items-center gap-2">
-                <Skeleton className="h-24 w-24 rounded-full sm:h-28 sm:w-28" />
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-6 w-16 rounded-full" />
-              </div>
-            ))}
-          </div>
-        </section>
-        <section>
-          <Skeleton className="mb-3 h-5 w-16" />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
-        </section>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="px-4 py-6 md:px-6">
-        <ErrorState title="Recherche indisponible" error={error} onRetry={retry} />
-      </div>
-    );
-  }
-
-  const { tracks = [], albums = [], artists = [], playlists = [] } = data ?? {
-    tracks: [],
-    albums: [],
-    artists: [],
-    playlists: [],
+function Explore({ onSearch }: { onSearch: (query: string) => void }) {
+  const [recent, setRecent] = useState(readRecent);
+  const { data: catalogue } = useTracks();
+  const covers = useMemo(() => {
+    const used = new Set<string>();
+    return GENRES.map(({ name }) => {
+      const cover = (catalogue ?? [])
+        .filter((track) => track.genre?.toLowerCase().includes(name.toLowerCase().slice(0, 4)))
+        .map(coverOf)
+        .find((url) => url && !used.has(url));
+      if (cover) used.add(cover);
+      return cover;
+    });
+  }, [catalogue]);
+  const forget = (value: string) => {
+    const next = recent.filter((item) => item !== value);
+    setRecent(next);
+    saveRecent(next);
   };
 
-  const totalResults = tracks.length + albums.length + artists.length + playlists.length;
-
   return (
-    <div className="px-4 py-6 md:px-6">
-      <div className="mb-6">
-        <h1 className="mb-1 text-xl font-bold text-white">
-          Résultats pour « <span className="text-primary">{query}</span> »
-        </h1>
-        <p className="text-sm text-muted">{totalResults} résultat{totalResults > 1 ? 's' : ''}</p>
-      </div>
-
-      {tracks.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-white">
-            <Music size={18} className="text-primary" />
-            Titres
-          </h2>
-          <div className="overflow-hidden rounded-card bg-card">
-            <TrackList tracks={tracks} />
-          </div>
+    <>
+      <PageTitle>{t('Rechercher')}</PageTitle>
+      {recent.length > 0 && (
+        <section className="mt-5">
+          <SectionTitle>{t('Tes dernières recherches')}</SectionTitle>
+          <ul className="mt-3 flex flex-wrap gap-2.5">
+            {recent.map((item) => (
+              <li key={item} className="flex h-9 items-center rounded-full bg-elevated text-sm font-bold">
+                <button type="button" onClick={() => onSearch(item)} className="h-full rounded-l-full pl-4 pr-1.5">
+                  {item}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => forget(item)}
+                  aria-label={t('Oublier « {query} »', { query: item })}
+                  className="flex h-full items-center rounded-r-full pl-1 pr-3 text-muted hover:text-text"
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
-
-      {artists.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-white">
-            <User size={18} className="text-primary" />
-            Artistes
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {artists.map((artist) => (
-              <div key={artist.id} className="flex flex-col items-center gap-2">
-                <MediaCard
-                  seed={artist.id}
-                  title={artist.name}
-                  subtitle={artist.genres?.slice(0, 2).join(' · ')}
-                  shape="circle"
-                  imageUrl={artist.imageUrl}
-                  fallback="profile"
-                  verified={(artist as any).verified}
+      <section className="mt-8">
+        <SectionTitle>{t('Genres d’ici')}</SectionTitle>
+        <div className="mt-3.5 grid grid-cols-2 gap-3 c-lg:grid-cols-4 md:gap-3.5">
+          {GENRES.map(({ name, color }, index) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onSearch(name)}
+              style={{ background: color }}
+              className="group relative h-[112px] overflow-hidden rounded-panel text-left text-[#f5f1e8] c-lg:h-[236px]"
+            >
+              <span className="absolute left-4 top-3.5 text-xl font-black c-lg:text-[23px]">
+                {name}
+              </span>
+              {covers[index] && (
+                <Cover
+                  imageUrl={covers[index]}
+                  className="absolute -bottom-3 -right-4 h-[76px] w-[76px] rotate-[14deg] transition-transform duration-200 group-hover:rotate-[8deg] c-lg:-bottom-[18px] c-lg:-right-[22px] c-lg:h-[134px] c-lg:w-[134px]"
                 />
-                <FollowButton artist={artist} />
-              </div>
+              )}
+            </button>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** L'artiste dont le nom correspond, sinon le premier titre. */
+function BestResult({ query, results }: { query: string; results: SearchResults }) {
+  const go = useRouter((s) => s.go);
+  const needle = query.trim().toLowerCase();
+  const artist =
+    results.artists.find(({ name }) => name.toLowerCase().includes(needle)) ??
+    (results.tracks.length === 0 ? results.artists[0] : undefined);
+  const track: Track | undefined = results.tracks[0];
+  const tracks = artist ? results.tracks.filter((item) => item.artist.id === artist.id) : results.tracks;
+  const { playing, toggle } = usePlayList(tracks);
+  if (!artist && !track) return null;
+  const title = artist?.name ?? trackLabel(track).title;
+  const open = artist ? () => go('artist-page', { id: artist.id }) : toggle;
+  return (
+    <section>
+      <SectionTitle>{t('Meilleur résultat')}</SectionTitle>
+      <div className="relative mt-3.5 h-[232px] rounded-panel bg-elevated p-5 transition hover:bg-line">
+        <Cover
+          imageUrl={artist ? artist.imageUrl : coverOf(track)}
+          rounded={artist ? 'full' : 'card'}
+          fallback={artist ? 'profile' : 'logo'}
+          className="h-[104px] w-[104px]"
+        />
+        <p className="mt-4 truncate text-[32px] font-black leading-tight">{title}</p>
+        <p className="mt-1 truncate pr-16 text-[15px] text-muted">
+          {artist ? t('Artiste') : `${t('Titre')} · ${trackLabel(track).artist}`}
+        </p>
+        <button type="button" onClick={open} aria-label={title} className="absolute inset-0 rounded-panel" />
+        {tracks.length > 0 && (
+          <PlayButton playing={playing} size={52} onClick={toggle} className="absolute bottom-[18px] right-[18px]" />
+        )}
+      </div>
+    </section>
+  );
+}
+
+const GRID = 'mt-3.5 grid grid-cols-2 gap-x-4 gap-y-6 c-md:grid-cols-4 c-2xl:grid-cols-5';
+
+function Results({ query }: { query: string }) {
+  const { data, loading, error, retry } = useSearch(query);
+  const go = useRouter((s) => s.go);
+  const [kind, setKind] = useState<Kind>('all');
+
+  const total = data
+    ? data.tracks.length + data.albums.length + data.artists.length + data.playlists.length
+    : 0;
+
+  // Retient une recherche qui a donné quelque chose, une fois la frappe finie.
+  useEffect(() => {
+    const clean = query.trim();
+    if (loading || total === 0 || clean.length < 3) return;
+    const timer = setTimeout(() => {
+      const others = readRecent().filter((item) => {
+        const known = item.toLowerCase();
+        return known !== clean.toLowerCase() && !clean.toLowerCase().startsWith(known);
+      });
+      saveRecent([clean, ...others].slice(0, 8));
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [query, loading, total]);
+
+  if (error) return <ErrorState title={t('Recherche indisponible')} error={error} onRetry={retry} />;
+  if (loading || !data) return <TracksSkeleton rows={8} />;
+  if (total === 0) {
+    return (
+      <EmptyState icon={SearchX} title={t('Aucun résultat')}>
+        {t('Aucun résultat pour « {query} ». Essaie un autre mot-clé.', { query })}
+      </EmptyState>
+    );
+  }
+
+  const all = kind === 'all';
+  const shows = (name: Kind, count: number) => count > 0 && (all || kind === name);
+  const artists = all ? data.artists.slice(0, 5) : data.artists;
+  const albums = all ? data.albums.slice(0, 5) : data.albums;
+
+  return (
+    <>
+      <Chips
+        label={t('Type de résultat')}
+        value={kind}
+        onChange={setKind}
+        options={KINDS.filter(({ value }) => value === 'all' || data[value].length > 0)}
+      />
+      {all ? (
+        <div className="mt-6 grid gap-x-6 gap-y-8 c-lg:grid-cols-[300px_minmax(0,1fr)]">
+          <BestResult query={query} results={data} />
+          {data.tracks.length > 0 && (
+            <section>
+              <SectionTitle>{t('Titres')}</SectionTitle>
+              <TrackList tracks={data.tracks.slice(0, 4)} context={data.tracks} className="-mx-2 mt-3 md:-mx-3" />
+            </section>
+          )}
+        </div>
+      ) : (
+        shows('tracks', data.tracks.length) && (
+          <TrackList tracks={data.tracks} columns={['album']} className="-mx-2 mt-5 md:-mx-3" />
+        )
+      )}
+      {shows('artists', data.artists.length) && (
+        <section className="mt-8">
+          <SectionTitle>{t('Artistes')}</SectionTitle>
+          <div className={GRID}>
+            {artists.map((artist) => (
+              <MediaCard
+                key={artist.id}
+                title={artist.name}
+                subtitle={t('Artiste')}
+                shape="circle"
+                imageUrl={artist.imageUrl}
+                verified={artist.verified}
+                onSelect={() => go('artist-page', { id: artist.id })}
+                className="w-full"
+              />
             ))}
           </div>
         </section>
       )}
-
-      {albums.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-white">
-            <Disc size={18} className="text-primary" />
-            Albums
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+      {shows('albums', data.albums.length) && (
+        <section className="mt-8">
+          <SectionTitle>{t('Albums')}</SectionTitle>
+          <div className={GRID}>
             {albums.map((album) => (
               <MediaCard
                 key={album.id}
-                seed={album.id}
                 title={album.title}
                 subtitle={album.artist?.name}
                 imageUrl={album.coverUrl}
+                onSelect={() => go('album', { id: album.id })}
+                className="w-full"
               />
             ))}
           </div>
         </section>
       )}
-
-      {playlists.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-white">
-            <SearchIcon size={18} className="text-primary" />
-            Playlists
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {playlists.map((playlist) => (
+      {shows('playlists', data.playlists.length) && (
+        <section className="mt-8">
+          <SectionTitle>{t('Playlists')}</SectionTitle>
+          <div className={GRID}>
+            {data.playlists.map((playlist) => (
               <MediaCard
                 key={playlist.id}
-                seed={playlist.id}
                 title={playlist.title}
                 subtitle={playlist.description}
                 imageUrl={playlist.coverUrl}
-                onPlay={() => void playTrack(playlist.tracks?.[0], playlist.tracks)}
+                onSelect={() => go('playlist', { id: playlist.id })}
+                className="w-full"
               />
             ))}
           </div>
         </section>
       )}
-
-      {totalResults === 0 && (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <SearchIcon size={48} className="mb-4 text-muted/50" />
-          <h3 className="mb-2 text-lg font-semibold text-white">Aucun résultat</h3>
-          <p className="text-sm text-muted">Aucun résultat pour « {query} ». Essaie un autre mot-clé.</p>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

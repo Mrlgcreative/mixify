@@ -1,299 +1,181 @@
-import { useState, type DragEvent, type ReactNode } from 'react';
-import {
-  BadgeCheck,
-  Check,
-  Download,
-  GripVertical,
-  Heart,
-  ListPlus,
-  Loader2,
-  Pause,
-  Play,
-  Share2,
-  Trash2,
-} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowDownToLine, BadgeCheck, Play } from 'lucide-react';
 
-import { Cover } from './Cover';
-import { useConfirm } from './ConfirmDialog';
-import { useToast } from './Toast';
-import { downloadTrack, listDownloads, removeDownload } from '../../audio/offline';
-import { useLibraryStore } from '../../store/libraryStore';
+import { intlLocale, t } from '../../i18n';
+import { useDownloads } from '../../store/downloadStore';
 import { usePlayer } from '../../store/playerStore';
-import { useShare } from '../../store/shareStore';
-import { estimateAudioBytes, formatBytes } from '../../utils/format';
 import type { Track } from '../../types/music';
+import { formatTime } from '../../utils/format';
+import { coverOf } from '../../utils/track';
+import { trackLabel } from '../../utils/trackLabel';
+import { Equalizer } from '../ui/ui';
+import { Cover } from './Cover';
+import { LikeButton } from './LikeButton';
+import { TrackMenu } from './TrackMenu';
 
 interface TrackListProps {
   tracks: Track[];
-  /** Durée affichée à droite. */
-  showAlbum?: boolean;
-  /** Autorise le réordonnancement par glisser-déposer. */
-  sortable?: boolean;
-  /** Met en évidence la ligne du titre en cours. */
-  highlightCurrent?: boolean;
-  /** Affiche un bouton de retrait (édition d'une playlist). */
-  onRemove?: (track: Track) => void;
-  /** Actions propres à l'appelant (espace artiste : éditer, supprimer). */
-  renderActions?: (track: Track) => ReactNode;
-  /** Affiche le rang (classement) à gauche de la pochette. */
+  /** Colonnes facultatives, affichées quand la place le permet. */
+  columns?: Array<'album' | 'bpm' | 'plays'>;
+  /** Titres des colonnes au-dessus de la liste. */
+  header?: boolean;
+  /** Rang à gauche de la pochette. */
   numbered?: boolean;
+  /** Premier rang affiché. */
+  from?: number;
+  /** Album : toutes les pochettes seraient les mêmes. */
+  hideCover?: boolean;
+  /** Retire le titre (édition d'une playlist). */
+  onRemove?: (track: Track) => void;
+  /** Liste jouée au clic, si plus longue que la liste affichée. */
+  context?: Track[];
+  /** Remplace le nom de l'artiste sous le titre. */
+  detail?: (track: Track) => ReactNode;
+  className?: string;
 }
 
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds)) return '0:00';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-/** Liste de titres réutilisée (accueil, recherche, file d'attente). */
+/** Tableau de titres : un clic sur la ligne lance la lecture. */
 export function TrackList({
   tracks,
-  showAlbum = false,
-  sortable = false,
-  highlightCurrent = true,
-  onRemove,
-  renderActions,
+  columns = [],
+  header = false,
   numbered = false,
+  from = 1,
+  hideCover = false,
+  onRemove,
+  context,
+  detail,
+  className = '',
 }: TrackListProps) {
-  const currentTrack = usePlayer((s) => s.currentTrack);
-  const isPlaying = usePlayer((s) => s.isPlaying);
-  const openShare = useShare((s) => s.open);
-  const queue = usePlayer((s) => s.queue);
-  const playTrack = usePlayer((s) => s.playTrack);
+  const has = (name: 'album' | 'bpm' | 'plays') => columns.includes(name);
+  return (
+    <div className={`cq ${className}`}>
+      {header && (
+        <div className="mb-2 hidden items-center gap-3.5 border-b border-line px-3 pb-2.5 text-[13px] text-muted c-lg:flex">
+          {numbered && <span className="w-6 text-center">#</span>}
+          <span className="flex-1">{t('Titre')}</span>
+          {has('album') && <span className="hidden w-[170px] c-2xl:block">{t('Album')}</span>}
+          {has('bpm') && <span className="hidden w-[52px] c-lg:block">BPM</span>}
+          {has('plays') && <span className="hidden w-[130px] c-lg:block">{t('Écoutes')}</span>}
+          <span className="w-[116px] pr-8 text-right">{t('Durée')}</span>
+        </div>
+      )}
+      <ul>
+        {tracks.map((track, index) => (
+          <Row
+            key={track.playlistEntryId ?? track.id}
+            track={track}
+            rank={numbered ? from + index : null}
+            hideCover={hideCover}
+            album={has('album')}
+            bpm={has('bpm')}
+            plays={has('plays')}
+            detail={detail?.(track)}
+            onPlay={() => void usePlayer.getState().playTrack(track, context ?? tracks)}
+            onRemove={onRemove && (() => onRemove(track))}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Row({
+  track,
+  rank,
+  hideCover,
+  album,
+  bpm,
+  plays,
+  detail,
+  onPlay,
+  onRemove,
+}: {
+  track: Track;
+  rank: number | null;
+  hideCover: boolean;
+  album: boolean;
+  bpm: boolean;
+  plays: boolean;
+  detail?: ReactNode;
+  onPlay: () => void;
+  onRemove?: () => void;
+}) {
+  const current = usePlayer((s) => s.currentTrack?.id === track.id);
+  const playing = usePlayer((s) => s.isPlaying && s.currentTrack?.id === track.id);
   const toggle = usePlayer((s) => s.toggle);
-  const reorderQueue = usePlayer((s) => s.reorderQueue);
-  const removeFromQueue = usePlayer((s) => s.removeFromQueue);
-  const addToQueue = usePlayer((s) => s.addToQueue);
-  const favorites = useLibraryStore((s) => s.favorites);
-  const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
-
-  const [downloads, setDownloads] = useState(() => listDownloads());
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const ask = useConfirm();
-  const toast = useToast();
-
-  const toggleDownload = async (track: Track) => {
-    const isSaved = downloads.some((entry) => entry.track.id === track.id);
-    if (isSaved) {
-      const ok = await ask({
-        title: `Supprimer le téléchargement de « ${track.title} » ?`,
-        description: 'Le morceau ne sera plus disponible hors ligne.',
-        confirmLabel: 'Supprimer',
-        danger: true,
-      });
-      if (!ok) return;
-    }
-    setBusyId(track.id);
-    try {
-      if (isSaved) {
-        await removeDownload(track.id);
-        toast.success('Téléchargement supprimé.');
-      } else {
-        await downloadTrack(track);
-        toast.success(`« ${track.title} » disponible hors ligne.`);
-      }
-      setDownloads(listDownloads());
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Téléchargement impossible.');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const onDragStart = (index: number) => (event: DragEvent) => {
-    event.dataTransfer.setData('text/plain', String(index));
-    event.dataTransfer.effectAllowed = 'move';
-  };
-
-  const onDrop = (index: number) => (event: DragEvent) => {
-    event.preventDefault();
-    const from = Number(event.dataTransfer.getData('text/plain'));
-    if (Number.isNaN(from)) return;
-    reorderQueue(from, index);
-  };
+  const saved = useDownloads((s) => s.ids.has(track.id));
+  const { title, artist } = trackLabel(track);
+  const start = () => (current ? void toggle() : onPlay());
 
   return (
-    <>
-    <ul className="flex flex-col">
-      {tracks.map((track, index) => {
-        const isCurrent = highlightCurrent && currentTrack?.id === track.id;
-        const liked = Boolean(favorites[track.id]);
-        const saved = downloads.find((entry) => entry.track.id === track.id);
-        const sizeLabel = saved?.bytes ?? estimateAudioBytes(track.duration);
-        const sizeText = saved?.bytes
-          ? formatBytes(saved.bytes)
-          : sizeLabel > 0
-            ? `≈${formatBytes(sizeLabel)}`
-            : 'Télécharger';
-        return (
-          <li
-            key={track.id}
-            draggable={sortable}
-            onDragStart={sortable ? onDragStart(index) : undefined}
-            onDragOver={sortable ? (event) => event.preventDefault() : undefined}
-            onDrop={sortable ? onDrop(index) : undefined}
-            className={`group grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-card px-2 py-2 transition hover:bg-elevated sm:gap-3 ${
-              sortable ? 'cursor-grab active:cursor-grabbing' : ''
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              {numbered && (
-                <span
-                  className={`w-6 shrink-0 text-right text-sm font-semibold tabular-nums ${
-                    index < 3 ? 'text-primary' : 'text-muted'
-                  }`}
-                >
-                  {index + 1}
-                </span>
-              )}
-              {sortable && (
-                <GripVertical
-                  size={16}
-                  className="text-muted opacity-0 transition group-hover:opacity-100"
-                />
-              )}
-              <div className="relative">
-                <Cover
-                  seed={track.id}
-                  title={track.title}
-                  className="h-11 w-11"
-                  imageUrl={track.album?.coverUrl ?? track.coverUrl}
-                />
-                <button
-                  type="button"
-                  aria-label={isCurrent && isPlaying ? 'Pause' : `Lire ${track.title}`}
-                  onClick={() => {
-                    if (isCurrent) void toggle();
-                    else void playTrack(track, queue.length > 0 ? queue : tracks);
-                  }}
-                  className={`absolute inset-0 flex items-center justify-center rounded-card bg-black/60 text-white transition ${
-                    isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                >
-                  {isCurrent && isPlaying ? <Pause size={16} /> : <Play size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="min-w-0">
-              <p className={`truncate text-sm font-medium ${isCurrent ? 'text-primary' : 'text-white'}`}>
-                {track.title}
-              </p>
-              <p className="flex items-center gap-1 text-xs text-muted">
-                <span className="truncate">{track.artist.name}</span>
-                {track.artist.verified && (
-                  <BadgeCheck
-                    size={13}
-                    className="shrink-0 text-primary"
-                    aria-label="Artiste certifié"
-                  />
-                )}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-muted sm:gap-3">
-              {showAlbum && <span className="hidden max-w-[180px] truncate md:block">{track.album?.title}</span>}
-              {!sortable && (
-                <button
-                  type="button"
-                  onClick={() => void toggleFavorite(track.id)}
-                  aria-pressed={liked}
-                  title={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                  aria-label={
-                    liked ? `Retirer ${track.title} des favoris` : `Ajouter ${track.title} aux favoris`
-                  }
-                  className={
-                    liked ? 'text-primary' : 'opacity-0 transition group-hover:opacity-100 hover:text-white'
-                  }
-                >
-                  <Heart size={15} fill={liked ? 'currentColor' : 'none'} />
-                </button>
-              )}
-              {!sortable && (
-                <button
-                  type="button"
-                  onClick={() => void toggleDownload(track)}
-                  disabled={busyId === track.id}
-                  title={
-                    saved
-                      ? 'Supprimer le téléchargement'
-                      : `Télécharger pour l’écoute hors ligne (${formatBytes(sizeLabel)})`
-                  }
-                  aria-label={
-                    saved
-                      ? `Supprimer ${track.title} des téléchargements`
-                      : `Télécharger ${track.title} (${formatBytes(sizeLabel)}) pour l’écoute hors ligne`
-                  }
-                  className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold tabular-nums transition ${
-                    saved
-                      ? 'border-primary/50 bg-primary/10 text-primary'
-                      : 'border-line text-subtle hover:border-primary/60 hover:text-primary'
-                  }`}
-                >
-                  {busyId === track.id ? (
-                    <Loader2 size={13} className="animate-spin" />
-                  ) : saved ? (
-                    <Check size={13} />
-                  ) : (
-                    <Download size={13} />
-                  )}
-                  {sizeText}
-                </button>
-              )}
-              {!sortable && (
-                <button
-                  type="button"
-                  onClick={() => openShare(track)}
-                  title="Partager"
-                  aria-label={`Partager ${track.title}`}
-                  className="text-subtle transition hover:text-primary"
-                >
-                  <Share2 size={15} />
-                </button>
-              )}
-              <span className="tabular-nums">{formatTime(track.duration)}</span>
-              {renderActions?.(track)}
-              {sortable ? (
-                <button
-                  type="button"
-                  onClick={() => removeFromQueue(index)}
-                  disabled={isCurrent}
-                  title={isCurrent ? 'Titre en cours' : 'Retirer de la file'}
-                  aria-label={`Retirer ${track.title} de la file`}
-                  className="opacity-0 transition group-hover:opacity-100 disabled:opacity-30 hover:text-danger"
-                >
-                  <Trash2 size={15} />
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => addToQueue(track)}
-                    title="Ajouter à la file d'attente"
-                    aria-label={`Ajouter ${track.title} à la file d'attente`}
-                    className="opacity-0 transition group-hover:opacity-100 hover:text-white"
-                  >
-                    <ListPlus size={15} />
-                  </button>
-                  {onRemove && (
-                    <button
-                      type="button"
-                      onClick={() => onRemove(track)}
-                      title="Retirer de la playlist"
-                      aria-label={`Retirer ${track.title} de la playlist`}
-                      className="opacity-0 transition group-hover:opacity-100 hover:text-danger"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-    </>
+    <li
+      className={`group relative flex h-[58px] items-center gap-3.5 rounded-card px-2 md:px-3 ${
+        current ? 'bg-elevated' : 'hover:bg-elevated/60'
+      }`}
+    >
+      {/* Le bouton couvre la ligne ; les actions passent au-dessus. */}
+      <button
+        type="button"
+        onClick={start}
+        aria-label={playing ? t('Pause {title}', { title }) : t('Lire {title}', { title })}
+        className="absolute inset-0 rounded-card"
+      />
+      {rank !== null && (
+        <span className="pointer-events-none flex w-6 shrink-0 justify-center text-[15px] font-bold tabular-nums text-muted">
+          {current ? (
+            <Equalizer playing={playing} />
+          ) : (
+            <>
+              <span className="group-hover:hidden">{rank}</span>
+              <Play size={15} fill="currentColor" className="hidden text-text group-hover:block" />
+            </>
+          )}
+        </span>
+      )}
+      {!hideCover && (
+        <Cover imageUrl={coverOf(track)} className="pointer-events-none h-[42px] w-[42px] !rounded-[5px]" />
+      )}
+      <div className="pointer-events-none min-w-0 flex-1">
+        <p className={`truncate text-[15px] font-bold ${current ? 'text-accent-text' : 'text-text'}`}>
+          {title}
+        </p>
+        <p className="flex items-center gap-1.5 text-sm text-muted">
+          {saved && (
+            <ArrowDownToLine
+              size={13}
+              className="shrink-0 text-accent-text"
+              aria-label={t('Disponible hors ligne')}
+            />
+          )}
+          <span className="truncate">{detail ?? artist}</span>
+          {!detail && track.artist.verified && (
+            <BadgeCheck size={14} className="shrink-0 text-accent-text" aria-label={t('Artiste certifié')} />
+          )}
+        </p>
+      </div>
+      {album && (
+        <span className="pointer-events-none hidden w-[170px] shrink-0 truncate text-sm text-muted c-2xl:block">
+          {track.album?.title ?? ''}
+        </span>
+      )}
+      {bpm && (
+        <span className="pointer-events-none hidden w-[52px] shrink-0 text-sm tabular-nums text-muted c-lg:block">
+          {track.bpm ? Math.round(track.bpm) : '–'}
+        </span>
+      )}
+      {plays && (
+        <span className="pointer-events-none hidden w-[130px] shrink-0 text-sm tabular-nums text-muted c-lg:block">
+          {t('{n} écoutes', { n: (track.plays ?? 0).toLocaleString(intlLocale()) })}
+        </span>
+      )}
+      <div className="relative flex shrink-0 items-center text-muted">
+        <LikeButton track={track} className="hidden sm:inline-flex" />
+        <span className="pointer-events-none hidden w-11 text-right text-sm tabular-nums c-md:block">
+          {track.duration > 0 ? formatTime(track.duration) : '–'}
+        </span>
+        <TrackMenu track={track} onRemove={onRemove} className="-mr-2 hover:text-text" />
+      </div>
+    </li>
   );
 }

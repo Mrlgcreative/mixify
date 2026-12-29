@@ -3,6 +3,8 @@ import { Capacitor } from '@capacitor/core';
 
 import type { AuthUser, Role } from '../types/auth';
 import { codeChallenge, parseMobileAuthUrl, randomVerifier } from '../utils/pkce';
+import { t } from '../i18n';
+import { albumsOf } from '../utils/track';
 import type {
   Artist,
   ArtistDashboard,
@@ -25,14 +27,6 @@ import type {
   Track,
   TrackInput,
 } from '../types/music';
-import type {
-  CheckoutInput,
-  CheckoutResult,
-  Subscription,
-  SubscriptionCatalog,
-  SubscriptionOverview,
-  SubscriptionStatusResult,
-} from '../types/subscription';
 
 /**
  * Client du backend Mixify (Next.js, routes `/api/...`).
@@ -114,7 +108,7 @@ export function takeAuthCallback(): { token?: string; error?: string } {
     expected = '';
   }
   if (!expected || params.get('nonce') !== expected) {
-    return { error: 'Lien de connexion invalide, réessayez' };
+    return { error: t('Lien de connexion invalide, réessayez') };
   }
   return { token };
 }
@@ -178,7 +172,7 @@ export async function completeMobileLogin(
     params.nonce !== expectedNonce ||
     Date.now() - issuedAt > MOBILE_OAUTH_MAX_AGE
   ) {
-    return { error: 'Lien de connexion invalide, réessayez' };
+    return { error: t('Lien de connexion invalide, réessayez') };
   }
 
   try {
@@ -191,12 +185,12 @@ export async function completeMobileLogin(
     if (!response.ok || typeof data.token !== 'string') {
       return {
         error:
-          typeof data.error === 'string' ? data.error : 'Connexion Google impossible',
+          typeof data.error === 'string' ? data.error : t('Connexion Google impossible'),
       };
     }
     return { token: data.token };
   } catch {
-    return { error: 'Connexion Google impossible, réessayez' };
+    return { error: t('Connexion Google impossible, réessayez') };
   }
 }
 
@@ -210,12 +204,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   try {
     response = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   } catch {
-    throw new Error('Impossible de joindre le serveur. Vérifiez votre connexion.');
+    throw new Error(t('Impossible de joindre le serveur. Vérifiez votre connexion.'));
   }
 
   const payload = (await response.json().catch(() => null)) as { error?: string; code?: string } | null;
   if (!response.ok) {
-    throw new ApiError(payload?.error ?? `Erreur ${response.status}`, response.status, payload?.code);
+    throw new ApiError(payload?.error ?? t('Erreur {status}', { status: response.status }), response.status, payload?.code);
   }
   return payload as T;
 }
@@ -259,11 +253,11 @@ function putFile(
         onProgress?.(100);
         resolve();
       } else {
-        reject(new Error(`Téléversement refusé par R2 (${xhr.status})`));
+        reject(new Error(t('Téléversement refusé par R2 ({status})', { status: xhr.status })));
       }
     };
-    xhr.onerror = () => reject(new Error('Téléversement interrompu — vérifiez la connexion'));
-    xhr.onabort = () => reject(new Error('Téléversement annulé'));
+    xhr.onerror = () => reject(new Error(t('Téléversement interrompu — vérifiez la connexion')));
+    xhr.onabort = () => reject(new Error(t('Téléversement annulé')));
     xhr.send(file);
   });
 }
@@ -307,6 +301,7 @@ interface ApiTrack {
   /** Ancien nom du compteur 7 jours, gardé pendant le déploiement. */
   plays_7d?: number | null;
   created_at?: string | null;
+  lyrics?: string | null;
 }
 
 interface ApiPlaylist {
@@ -370,6 +365,7 @@ function toArtist(raw: ApiArtist): Artist {
     genres: toGenres(raw.genres),
     followers: raw.followers_count ?? undefined,
     country: raw.country ?? undefined,
+    verified: raw.verified === true,
   };
 }
 
@@ -410,10 +406,19 @@ function toStoryComment(raw: ApiStoryComment): StoryComment {
   };
 }
 
+/**
+ * Le lien d'écoute est personnel et expire (12 à 24 h) : un titre gardé en
+ * mémoire plus longtemps doit en redemander un.
+ */
+function streamLinkExpired(url: string): boolean {
+  const expires = /\/stream\?(?:.*&)?e=(\d+)/.exec(url)?.[1];
+  return expires !== undefined && Number(expires) < Date.now() + 10 * 60_000;
+}
+
 function toTrack(raw: ApiTrack): Track {
   const artist: Artist = {
     id: raw.artist_id ?? '',
-    name: raw.artiste ?? 'Artiste inconnu',
+    name: raw.artiste ?? t('Artiste inconnu'),
     verified: raw.artiste_info?.verified === true,
     genres: toGenres(raw.artiste_info?.genres),
   };
@@ -439,6 +444,7 @@ function toTrack(raw: ApiTrack): Track {
     genre: raw.genre ?? undefined,
     plays: raw.plays ?? raw.plays_7d ?? undefined,
     year: raw.year ?? undefined,
+    lyrics: raw.lyrics ?? undefined,
   };
 }
 
@@ -446,7 +452,7 @@ function toPlaylist(raw: ApiPlaylist): Playlist {
   return {
     id: raw.id,
     title: raw.nom,
-    description: raw.nb_morceaux === undefined ? undefined : `${raw.nb_morceaux} titres`,
+    description: raw.nb_morceaux === undefined ? undefined : t('{n} titres', { n: raw.nb_morceaux }),
     tracks: [],
   };
 }
@@ -457,7 +463,7 @@ function toLikedTrack(raw: ApiFavorite): Track {
   return {
     id: `favori-${raw.id}`,
     title: raw.titre,
-    artist: { id: '', name: raw.artiste ?? 'Artiste inconnu' },
+    artist: { id: '', name: raw.artiste ?? t('Artiste inconnu') },
     duration: 0,
   };
 }
@@ -467,7 +473,7 @@ function toHistoryEntry(raw: ApiHistoryEntry): HistoryEntry {
   return {
     id: raw.id,
     title: raw.track?.title ?? raw.titre,
-    artist: raw.track?.artiste ?? raw.artiste ?? 'Artiste inconnu',
+    artist: raw.track?.artiste ?? raw.artiste ?? t('Artiste inconnu'),
     coverUrl: raw.track?.cover_url ?? raw.cover ?? undefined,
     genre: raw.track?.genre ?? raw.genre ?? undefined,
     durationMs: raw.track?.duration_ms ?? raw.duration_ms ?? 0,
@@ -570,7 +576,7 @@ export interface MusicApi {
   getArtistStats(): Promise<ArtistStats | null>;
   createArtist(input: ArtistInput): Promise<ArtistProfile>;
   updateArtist(id: string, input: ArtistInput): Promise<ArtistProfile>;
-  updateTrack(id: string, input: TrackInput): Promise<void>;
+  updateTrack(id: string, input: Partial<TrackInput>): Promise<void>;
   deleteTrack(id: string): Promise<void>;
 }
 
@@ -588,6 +594,12 @@ export interface PublishInput {
   duration?: number;
   /** Pochette déjà téléversée (`api.uploadImage`). */
   coverUrl?: string;
+  /** Artiste invité, affiché « feat. » à côté du nom principal. */
+  featArtist?: string;
+  /** Paroles : texte simple ou LRC horodaté. */
+  lyrics?: string;
+  /** Date de sortie annoncée : `AAAA-MM-JJ`. */
+  releaseAt?: string;
 }
 
 /** Champs artiste au format attendu par le backend (snake_case). */
@@ -640,8 +652,8 @@ class MixifyApi implements MusicApi {
     if (localArtists.length > 0) {
       shelves.push({
         id: 'kolwezi',
-        title: 'Scène de Kolwezi',
-        subtitle: 'Les voix et les pochettes de la région',
+        title: t('Scène de Kolwezi'),
+        subtitle: t('Les voix et les pochettes de la région'),
         items: [...localTracks, ...localArtists],
       });
     }
@@ -655,19 +667,19 @@ class MixifyApi implements MusicApi {
     if (localHot.length >= 2) {
       shelves.push({
         id: 'kolwezi-hot',
-        title: 'Ce que Kolwezi écoute',
-        subtitle: 'Les titres les plus joués cette semaine',
+        title: t('Ce que Kolwezi écoute'),
+        subtitle: t('Les titres les plus joués cette semaine'),
         items: localHot,
       });
     }
 
     // Genres locaux mis en avant : rumba, ndombolo, gospel, amapiano, rap.
     const localGenres = [
-      { id: 'rumba', title: 'Rumba congolaise', subtitle: 'Guitares et voix de la RDC', pattern: /rumba/i },
-      { id: 'ndombolo', title: 'Ndombolo', subtitle: 'Le rythme qui fait danser Kolwezi', pattern: /ndombolo/i },
-      { id: 'gospel', title: 'Gospel', subtitle: 'Louange et espoir', pattern: /gospel/i },
-      { id: 'amapiano', title: 'Amapiano', subtitle: 'Log drums et nuits chaudes', pattern: /amapiano/i },
-      { id: 'rap', title: 'Rap congolais', subtitle: 'Les nouvelles plumes de Kolwezi', pattern: /\brap\b/i },
+      { id: 'rumba', title: t('Rumba congolaise'), subtitle: t('Guitares et voix de la RDC'), pattern: /rumba/i },
+      { id: 'ndombolo', title: t('Ndombolo'), subtitle: t('Le rythme qui fait danser Kolwezi'), pattern: /ndombolo/i },
+      { id: 'gospel', title: t('Gospel'), subtitle: t('Louange et espoir'), pattern: /gospel/i },
+      { id: 'amapiano', title: t('Amapiano'), subtitle: t('Log drums et nuits chaudes'), pattern: /amapiano/i },
+      { id: 'rap', title: t('Rap congolais'), subtitle: t('Les nouvelles plumes de Kolwezi'), pattern: /\brap\b/i },
     ];
     for (const genre of localGenres) {
       const genreTracks = mappedTracks.filter((track) => genre.pattern.test(track.genre ?? ''));
@@ -691,8 +703,8 @@ class MixifyApi implements MusicApi {
     if (emerging.length > 0) {
       shelves.push({
         id: 'emergents',
-        title: 'Artistes émergents de Kolwezi',
-        subtitle: 'Les nouveaux talents à suivre',
+        title: t('Artistes émergents de Kolwezi'),
+        subtitle: t('Les nouveaux talents à suivre'),
         items: emerging,
       });
     }
@@ -700,9 +712,9 @@ class MixifyApi implements MusicApi {
     // Playlists par ambiance / occasion : remplies par genre, classées par les
     // écoutes récentes (même signal que « Ce que Kolwezi écoute »).
     const occasions = [
-      { id: 'mariage', title: 'Mariage', pattern: /rumba|ndombolo|slow|zouk|love|afro/i },
-      { id: 'eglise', title: 'Église', pattern: /gospel|louange|worship|adoration|chr[eé]tien/i },
-      { id: 'soiree', title: 'Soirée', pattern: /ndombolo|amapiano|rap|dance|afro|électro|electro|coup[ée]/i },
+      { id: 'mariage', title: t('Mariage'), pattern: /rumba|ndombolo|slow|zouk|love|afro/i },
+      { id: 'eglise', title: t('Église'), pattern: /gospel|louange|worship|adoration|chr[eé]tien/i },
+      { id: 'soiree', title: t('Soirée'), pattern: /ndombolo|amapiano|rap|dance|afro|électro|electro|coup[ée]/i },
     ];
     const moods: Playlist[] = [];
     for (const occasion of occasions) {
@@ -715,16 +727,16 @@ class MixifyApi implements MusicApi {
         id: `ambiance-${occasion.id}`,
         title: occasion.title,
         description: picks.some((track) => (track.plays ?? 0) > 0)
-          ? `${picks.length} titres · les plus écoutés`
-          : `${picks.length} titres`,
+          ? t('{n} titres · les plus écoutés', { n: picks.length })
+          : t('{n} titres', { n: picks.length }),
         tracks: picks,
       });
     }
     if (moods.length > 0) {
       shelves.push({
         id: 'ambiances',
-        title: 'Ambiances & occasions',
-        subtitle: 'Mariage, église, soirée',
+        title: t('Ambiances & occasions'),
+        subtitle: t('Mariage, église, soirée'),
         items: moods,
       });
     }
@@ -732,8 +744,8 @@ class MixifyApi implements MusicApi {
     if (mappedUpcoming.length > 0) {
       shelves.push({
         id: 'sort-bientot',
-        title: 'Sort bientôt',
-        subtitle: 'Les prochaines sorties du catalogue',
+        title: t('Sort bientôt'),
+        subtitle: t('Les prochaines sorties du catalogue'),
         items: mappedUpcoming,
       });
     }
@@ -741,28 +753,28 @@ class MixifyApi implements MusicApi {
     shelves.push(
       {
         id: 'nouveautes',
-        title: 'Nouveautés',
-        subtitle: 'Derniers morceaux publiés',
+        title: t('Nouveautés'),
+        subtitle: t('Derniers morceaux publiés'),
         items: mappedTracks,
       },
       {
         id: 'tempo',
-        title: 'Mix par tempo',
-        subtitle: 'Enchaînement du plus lent au plus rapide',
+        title: t('Mix par tempo'),
+        subtitle: t('Enchaînement du plus lent au plus rapide'),
         items: [...withTempo].sort((a, b) => (a.bpm ?? 0) - (b.bpm ?? 0)),
       },
       {
         id: 'artistes',
-        title: 'Artistes',
-        subtitle: 'Les profils du catalogue',
+        title: t('Artistes'),
+        subtitle: t('Les profils du catalogue'),
         items: mappedArtists,
       },
     );
     if (playlists.length > 0) {
       shelves.push({
         id: 'playlists',
-        title: 'Vos playlists',
-        subtitle: 'Votre bibliothèque',
+        title: t('Vos playlists'),
+        subtitle: t('Votre bibliothèque'),
         items: playlists,
       });
     }
@@ -781,10 +793,12 @@ class MixifyApi implements MusicApi {
       this.myPlaylists().catch(() => []),
     ]);
     const needle = q.toLowerCase();
+    const found = tracks.map(toTrack);
 
     return {
-      tracks: tracks.map(toTrack),
-      albums: [],
+      tracks: found,
+      // Le serveur ne cherche pas les albums : ils viennent des titres trouvés.
+      albums: albumsOf(found),
       artists: artists.map(toArtist),
       playlists: playlists.filter((playlist) => playlist.title.toLowerCase().includes(needle)),
     };
@@ -809,7 +823,7 @@ class MixifyApi implements MusicApi {
 
   async getLibrary(): Promise<Library> {
     if (!getToken()) {
-      throw new Error('Connectez-vous pour accéder à votre bibliothèque');
+      throw new Error(t('Connectez-vous pour accéder à votre bibliothèque'));
     }
     const [{ favorites }, playlists] = await Promise.all([
       request<{ favorites: ApiFavorite[] }>('/api/favorites'),
@@ -823,17 +837,28 @@ class MixifyApi implements MusicApi {
   }
 
   async getStreamUrl(track: Track): Promise<string> {
-    if (track.streamUrl) return track.streamUrl;
+    if (track.streamUrl && !streamLinkExpired(track.streamUrl)) return track.streamUrl;
     const { track: raw } = await request<{ track: ApiTrack }>(
       `/api/tracks/${encodeURIComponent(track.id)}`,
     );
-    if (!raw?.audio_url) throw new Error(`Aucun fichier audio pour « ${track.title} »`);
+    if (!raw?.audio_url) throw new Error(t('Aucun fichier audio pour « {title} »', { title: track.title }));
     return raw.audio_url;
   }
 
+  /** Catalogue gardé une minute : plusieurs écrans le lisent à la suite. */
+  private catalogue: { at: number; tracks: Promise<Track[]> } | null = null;
+
   async getTracks(): Promise<Track[]> {
-    const { tracks } = await request<{ tracks: ApiTrack[] }>('/api/tracks');
-    return tracks.map(toTrack);
+    if (!this.catalogue || Date.now() - this.catalogue.at > 60_000) {
+      const tracks = request<{ tracks: ApiTrack[] }>('/api/tracks?stats=1').then((page) =>
+        page.tracks.map(toTrack),
+      );
+      this.catalogue = { at: Date.now(), tracks };
+      tracks.catch(() => {
+        this.catalogue = null;
+      });
+    }
+    return this.catalogue.tracks;
   }
 
   async getMixes(): Promise<Mix[]> {
@@ -1087,22 +1112,24 @@ class MixifyApi implements MusicApi {
     return toArtistProfile(artist);
   }
 
-  async updateTrack(id: string, input: TrackInput): Promise<void> {
+  /** Modifie seulement les champs fournis ; une valeur vide efface. */
+  async updateTrack(id: string, input: Partial<TrackInput>): Promise<void> {
+    const { coverUrl, lyrics, ...fields } = input;
     await request(`/api/tracks/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify({
-        title: input.title,
-        album: input.album || null,
-        genre: input.genre || null,
-        bpm: input.bpm ?? null,
-        key: input.key || null,
-        year: input.year ?? null,
+        ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value || null])),
+        ...(coverUrl !== undefined ? { cover_url: coverUrl || null } : {}),
+        // Le serveur efface les paroles sur une chaîne vide, pas sur `null`.
+        ...(lyrics !== undefined ? { lyrics } : {}),
       }),
     });
+    this.catalogue = null;
   }
 
   async deleteTrack(id: string): Promise<void> {
     await request(`/api/tracks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    this.catalogue = null;
   }
 
   async getFavoriteIds(): Promise<Record<string, string>> {
@@ -1242,6 +1269,9 @@ class MixifyApi implements MusicApi {
       method: 'POST',
       body: JSON.stringify({
         title: input.title,
+        feat_artist: input.featArtist,
+        lyrics: input.lyrics,
+        release_at: input.releaseAt,
         album: input.album,
         genre: input.genre,
         bpm: input.bpm,
@@ -1252,6 +1282,7 @@ class MixifyApi implements MusicApi {
         audio_key: key,
       }),
     });
+    this.catalogue = null;
     return toTrack(track);
   }
 }
@@ -1309,31 +1340,6 @@ export function registerRequest(input: {
 
 export function meRequest(): Promise<{ user: AuthUser }> {
   return request<{ user: AuthUser }>('/api/auth/me');
-}
-
-// ------------------------------------------------------------ subscriptions
-
-export function subscriptionCatalogRequest(): Promise<SubscriptionCatalog> {
-  return request<SubscriptionCatalog>('/api/subscriptions/plans');
-}
-
-export function subscriptionOverviewRequest(): Promise<SubscriptionOverview> {
-  return request<SubscriptionOverview>('/api/subscriptions/me');
-}
-
-export function subscriptionCheckoutRequest(input: CheckoutInput): Promise<CheckoutResult> {
-  return request<CheckoutResult>('/api/subscriptions/checkout', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-}
-
-export function subscriptionStatusRequest(id: string): Promise<SubscriptionStatusResult> {
-  return request<SubscriptionStatusResult>(`/api/subscriptions/${encodeURIComponent(id)}`);
-}
-
-export function subscriptionTrialRequest(): Promise<{ subscription: Subscription }> {
-  return request<{ subscription: Subscription }>('/api/subscriptions/trial', { method: 'POST' });
 }
 
 /** Renvoi du lien de vérification d'email (public, sans token). */
@@ -1451,6 +1457,26 @@ export function playbackCommandRequest(command: {
   });
 }
 
+export interface LyricsResult {
+  paroles: string;
+  syncedLyrics?: string | null;
+}
+
+/** Paroles trouvées par le serveur (null si la chanson n'en a pas). */
+export async function lyricsRequest(
+  artist: string,
+  title: string,
+  duration: number,
+): Promise<LyricsResult | null> {
+  const query = new URLSearchParams({ artist, title, duration: String(duration) });
+  try {
+    return await request<LyricsResult>(`/api/lyrics?${query.toString()}`);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 /** Détail d'un morceau par id (reprise de lecture depuis l'autre appareil). */
 export async function getTrackById(id: string): Promise<Track> {
   const { track: raw } = await request<{ track: ApiTrack }>(
@@ -1519,4 +1545,21 @@ export function markAllNotificationsRead(): Promise<void> {
     method: 'PATCH',
     body: JSON.stringify({ all: true }),
   });
+}
+
+// ------------------------------------------------------- badge certifié
+
+/** Demande de badge envoyée par l'artiste. */
+export interface BadgeRequest {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  admin_note?: string | null;
+}
+
+export function badgeRequestsRequest(): Promise<{ requests: BadgeRequest[] }> {
+  return request('/api/artists/verify');
+}
+
+export function askBadgeRequest(input: Record<string, string>): Promise<{ request: BadgeRequest }> {
+  return request('/api/artists/verify', { method: 'POST', body: JSON.stringify(input) });
 }

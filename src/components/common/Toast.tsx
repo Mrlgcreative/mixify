@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { AlertCircle, Check, Info, X } from 'lucide-react';
 
+import { t } from '../../i18n';
+
 type ToastKind = 'success' | 'error' | 'info';
 
 interface ToastItem {
@@ -35,11 +37,6 @@ export function useToast(): ToastApi {
 
 const DURATION: Record<ToastKind, number> = { success: 3500, info: 4000, error: 6000 };
 const MAX_TOASTS = 4;
-const STYLES: Record<ToastKind, string> = {
-  success: 'border-primary/40',
-  error: 'border-danger/40',
-  info: 'border-line',
-};
 const ICONS: Record<ToastKind, typeof Check> = {
   success: Check,
   error: AlertCircle,
@@ -94,7 +91,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.25rem)] z-[120] flex flex-col items-center gap-2 px-3 sm:inset-x-auto sm:right-4 sm:top-3 sm:items-end sm:px-0"
+        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-[120] flex flex-col items-center gap-2 px-3 md:top-[76px]"
       >
         {items.map((item) => {
           const Icon = ICONS[item.kind];
@@ -103,26 +100,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={item.id}
               role={item.kind === 'error' ? 'alert' : 'status'}
               aria-atomic="true"
-              className={`animate-toast-in pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-card border bg-card/95 px-4 py-3 text-sm shadow-card backdrop-blur ${STYLES[item.kind]}`}
+              className="pointer-events-auto flex max-w-md animate-toast-in items-center gap-2.5 rounded-[14px] bg-text py-2 pl-4 pr-2 text-sm font-bold text-bg"
             >
-              <Icon
-                size={17}
-                className={`mt-0.5 shrink-0 ${
-                  item.kind === 'success'
-                    ? 'text-primary'
-                    : item.kind === 'error'
-                      ? 'text-danger'
-                      : 'text-muted'
-                }`}
-              />
-              <p className="min-w-0 flex-1 text-white">{item.message}</p>
+              <Icon size={17} className="shrink-0" />
+              <p className="min-w-0 flex-1">{item.message}</p>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                aria-label="Fermer la notification"
-                className="-mr-1 rounded-full p-1 text-muted transition hover:text-white"
+                aria-label={t('Fermer la notification')}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full opacity-60 transition hover:opacity-100"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             </div>
           );

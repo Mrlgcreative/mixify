@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/musicApi';
 import type { ChartPeriod } from '../api/musicApi';
 import { useLibraryStore } from '../store/libraryStore';
+import { t } from '../i18n';
 import type {
   ArtistDashboard,
   ArtistStats,
@@ -57,7 +58,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
           setState({
             data: null,
             loading: false,
-            error: error instanceof Error ? error.message : 'Erreur inconnue',
+            error: error instanceof Error ? error.message : t('Erreur inconnue'),
             notFound: error instanceof ApiError && error.status === 404,
           });
         }
@@ -84,38 +85,26 @@ export function useStories(): AsyncState<Story[]> {
   return useAsync(() => api.getStories(), []);
 }
 
-/** Recherche (déclenchée par `query`). */
-export function useSearch(query: string): AsyncState<SearchResults> {
-  const enabled = query.trim().length > 0;
-  const state = useAsync(
-    async () => (enabled ? api.search(query) : { tracks: [], albums: [], artists: [], playlists: [] }),
-    [query, enabled],
-  );
-  return state;
-}
-
-/** Suggestions rapides pour l'autocomplétion (déclenchées par `query` avec debounce). */
-export function useSearchSuggestions(query: string, delay = 200): AsyncState<SearchResults> {
-  const [debounced, setDebounced] = useState(query);
+/** Recherche, lancée quand la frappe s'arrête. */
+export function useSearch(query: string, delay = 250): AsyncState<SearchResults> {
+  const [settled, setSettled] = useState(query.trim());
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query), delay);
+    const timer = setTimeout(() => setSettled(query.trim()), delay);
     return () => clearTimeout(timer);
   }, [query, delay]);
-
-  const enabled = debounced.trim().length >= 2;
   const state = useAsync(
     async () =>
-      enabled ? api.search(debounced) : { tracks: [], albums: [], artists: [], playlists: [] },
-    [debounced, enabled],
+      settled ? api.search(settled) : { tracks: [], albums: [], artists: [], playlists: [] },
+    [settled],
   );
-  return state;
+  return { ...state, loading: state.loading || settled !== query.trim() };
 }
 
 /** Détail d'une playlist. */
 export function usePlaylist(id: string | null): AsyncState<Playlist> {
   const playlistRevision = useLibraryStore((state) => state.playlistRevision);
   return useAsync(async () => {
-    if (!id) throw new Error('Aucune playlist sélectionnée');
+    if (!id) throw new Error(t('Aucune playlist sélectionnée'));
     return api.getPlaylist(id);
   }, [id, playlistRevision]);
 }

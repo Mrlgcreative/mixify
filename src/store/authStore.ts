@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { ApiError, getToken, loginRequest, meRequest, registerRequest, setToken, takeAuthCallback } from '../api/musicApi';
 import type { ArtistSignupDetails, AuthUser, Role } from '../types/auth';
+import { t } from '../i18n';
 
 interface AuthStore {
   user: AuthUser | null;
@@ -106,7 +107,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
       set({ user });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Connexion impossible',
+        error: error instanceof Error ? error.message : t('Connexion impossible'),
         unverifiedEmail:
           error instanceof ApiError && error.code === 'email_unverified' ? email : null,
       });

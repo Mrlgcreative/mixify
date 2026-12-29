@@ -1,202 +1,239 @@
 import { useMemo, useState } from 'react';
-import { Blend, Loader2, Play, Wand2 } from 'lucide-react';
+import { Blend, Check, ListMusic, Sparkles } from 'lucide-react';
 
 import { api } from '../api/musicApi';
-import { useLibrary } from '../hooks/useMusicApi';
-import { usePlayer } from '../store/playerStore';
 import { Cover } from '../components/common/Cover';
+import { BackButton, TracksSkeleton } from '../components/common/Detail';
 import { ErrorState } from '../components/common/ErrorState';
-import { SkeletonCard } from '../components/common/Skeleton';
-import type { Playlist, Track } from '../types/music';
+import { NewPlaylistModal } from '../components/common/NewPlaylist';
+import { Button, Chips, EmptyState, Equalizer, Page, PageTitle, SectionTitle } from '../components/ui/ui';
+import { useLibrary } from '../hooks/useMusicApi';
+import { t } from '../i18n';
+import { usePlayer } from '../store/playerStore';
+import type { MixTransition, Track } from '../types/music';
+import { countTracks } from '../utils/format';
+import { coverOf } from '../utils/track';
+import { trackLabel } from '../utils/trackLabel';
 
 type MixMode = 'tempo' | 'ai';
 
-const MODES: Array<{ id: MixMode; label: string; hint: string }> = [
-  { id: 'tempo', label: 'Tempo', hint: 'Enchaînement du plus lent au plus rapide, sans IA' },
-  { id: 'ai', label: 'IA', hint: 'Ordre et transitions choisis par le modèle (compte requis)' },
+const MODES: Array<{ value: MixMode; label: string }> = [
+  { value: 'tempo', label: 'Tempo' },
+  { value: 'ai', label: 'IA' },
 ];
 
-/** Écran Mix : choisit ses playlists, le serveur les enchaîne, lecture en un tap. */
-export function MixView() {
-  const { data: library, loading, error, retry } = useLibrary();
+const HINTS: Record<MixMode, string> = {
+  tempo: 'Du plus lent au plus rapide.',
+  ai: 'L’ordre et les passages sont choisis pour toi.',
+};
+
+const PASSAGES: Record<MixTransition['style'], string> = {
+  blend: 'Fondu',
+  bass_swap: 'Échange de basses',
+  filter_sweep: 'Montée',
+  echo_out: 'Écho',
+  cut: 'Coupe nette',
+};
+
+/** Passage entre deux titres : celui du plan, sinon réglé pendant la lecture. */
+function Passage({ transition, active }: { transition?: MixTransition; active: boolean }) {
+  const seconds = Math.round(transition?.duration ?? 0);
+  return (
+    <div
+      className={`ml-[21px] flex h-[30px] items-center border-l-[3px] pl-[18px] ${active ? 'border-primary' : 'border-line'}`}
+    >
+      <span
+        title={transition?.reason ?? undefined}
+        className={`inline-flex h-[25px] items-center gap-1.5 rounded-full px-[11px] text-xs font-bold ${
+          active ? 'bg-primary text-primary-contrast' : 'bg-elevated text-subtle'
+        }`}
+      >
+        <Sparkles size={12} className={active ? '' : 'text-accent-text'} />
+        {transition ? t(PASSAGES[transition.style]) : t('Auto')}
+        {seconds > 0 && ` · ${seconds} s`}
+      </span>
+    </div>
+  );
+}
+
+/** L'ordre du mix, suivi en direct pendant la lecture. */
+function Order({ tracks }: { tracks: Track[] }) {
+  const currentId = usePlayer((s) => s.currentTrack?.id);
+  const playing = usePlayer((s) => s.isPlaying);
+  const mixing = usePlayer((s) => s.mixing);
+  const plan = usePlayer((s) => s.mixPlan);
   const playTrack = usePlayer((s) => s.playTrack);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  return (
+    <ol>
+      {tracks.map((track, index) => {
+        const { title, artist } = trackLabel(track);
+        const current = currentId === track.id;
+        const next = tracks[index + 1];
+        return (
+          <li key={track.id}>
+            <button
+              type="button"
+              onClick={() => void playTrack(track, tracks)}
+              className="flex h-[54px] w-full items-center gap-3 rounded-card pr-2 text-left hover:bg-elevated/60"
+            >
+              <Cover imageUrl={coverOf(track)} className="h-11 w-11 !rounded-md" />
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate text-[15px] font-bold ${current ? 'text-accent-text' : ''}`}>
+                  {title}
+                </span>
+                <span className="block truncate text-sm text-muted">{artist}</span>
+              </span>
+              {current && <Equalizer playing={playing} />}
+              {track.bpm && (
+                <span className="text-sm font-bold tabular-nums text-muted" title="BPM">
+                  {Math.round(track.bpm)}
+                </span>
+              )}
+            </button>
+            {next && (
+              <Passage transition={plan?.transitions[`${track.id}->${next.id}`]} active={current && mixing} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Écran Mix : plusieurs playlists enchaînées sans coupure. */
+export function MixView() {
+  const { data, loading, error, retry } = useLibrary();
+  const [selected, setSelected] = useState<string[]>([]);
   const [mode, setMode] = useState<MixMode>('tempo');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Track[]>([]);
-
-  const playlists: Playlist[] = library?.playlists ?? [];
+  const [creating, setCreating] = useState(false);
+  const [mixIds, setMixIds] = useState<string[]>([]);
+  const queue = usePlayer((s) => s.queue);
+  // La file fait foi : rangée ailleurs, l'ordre affiché ici suit.
+  const order = useMemo(() => queue.filter((track) => mixIds.includes(track.id)), [queue, mixIds]);
 
   const toggle = (id: string) =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setSelected((list) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]));
 
-  const totalTitles = useMemo(
-    () =>
-      playlists
-        .filter((playlist) => selected.has(playlist.id))
-        .reduce((count, playlist) => count + (playlist.description ? Number(playlist.description.match(/\d+/)?.[0] ?? 0) : 0), 0),
-    [playlists, selected],
-  );
-
-  const startMix = async () => {
-    if (selected.size === 0 || busy) return;
+  const start = async () => {
     setBusy(true);
     setMessage(null);
     try {
-      const details = await Promise.all([...selected].map((id) => api.getPlaylist(id)));
-      const seen = new Set<string>();
-      const trackIds: string[] = [];
-      for (const playlist of details) {
-        for (const track of playlist.tracks) {
-          if (track.id && !seen.has(track.id)) {
-            seen.add(track.id);
-            trackIds.push(track.id);
-          }
-        }
-      }
-      if (trackIds.length < 2) {
-        setMessage('Sélectionne au moins 2 titres au total.');
+      const lists = await Promise.all(selected.map((id) => api.getPlaylist(id)));
+      const ids = [...new Set(lists.flatMap((list) => list.tracks.map((track) => track.id)))];
+      if (ids.length < 2) {
+        setMessage(t('Sélectionne au moins 2 titres au total.'));
         return;
       }
-      const mixed = await api.createMix(trackIds.slice(0, 50), mode);
+      const mixed = await api.createMix(ids.slice(0, 50), mode);
       if (mixed.length === 0) {
-        setMessage('Aucun titre mixable dans la sélection.');
+        setMessage(t('Aucun titre mixable dans la sélection.'));
         return;
       }
-      setPreview(mixed);
-      void playTrack(mixed[0], mixed);
+      setMixIds(mixed.map((track) => track.id));
+      const player = usePlayer.getState();
+      player.setTransitionStyle('automix');
+      await player.playTrack(mixed[0], mixed);
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'Mix impossible.');
+      setMessage(cause instanceof Error ? cause.message : t('Mix impossible.'));
     } finally {
       setBusy(false);
     }
   };
 
-  if (loading && !library) {
-    return (
-      <div className="px-4 pb-10 md:px-6">
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <SkeletonCard key={i} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="p-6">
-        <ErrorState title="Mix indisponible" error={error} onRetry={retry} />
-      </div>
-    );
-  }
+  if (error && !data) return <ErrorState title={t('Mix indisponible')} error={error} onRetry={retry} />;
+  const playlists = data?.playlists ?? [];
 
   return (
-    <div className="px-4 pb-10 md:px-6">
-      <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white md:text-3xl">Mix tes playlists</h1>
-      <p className="mt-1 max-w-xl text-sm text-muted">
-        Choisis tes playlists : le serveur les fusionne, les trie par tempo et les enchaîne pour la
-        lecture.
+    <Page>
+      <BackButton />
+      <PageTitle>{t('Mix')}</PageTitle>
+      <p className="mt-2 font-medium text-subtle">
+        {t('Choisis des playlists, Mixify les enchaîne sans coupure.')}
       </p>
-
-      {playlists.length === 0 ? (
-        <p className="mt-8 rounded-panel border border-line bg-card p-5 text-sm text-muted">
-          Aucune playlist pour l'instant. Crée-en une dans la bibliothèque, puis reviens ici.
-        </p>
+      {loading && !data ? (
+        <TracksSkeleton className="mt-8" />
+      ) : playlists.length === 0 ? (
+        <EmptyState
+          icon={ListMusic}
+          title={t('Aucune playlist')}
+          action={<Button onClick={() => setCreating(true)}>{t('Nouvelle playlist')}</Button>}
+        >
+          {t('Crée une playlist et ajoute-lui des titres, puis reviens ici.')}
+        </EmptyState>
       ) : (
-        <>
-          <ul className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {playlists.map((playlist) => {
-              const checked = selected.has(playlist.id);
-              return (
-                <li key={playlist.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(playlist.id)}
-                    aria-pressed={checked}
-                    className={`flex w-full items-center gap-3 rounded-card border p-3 text-left transition ${
-                      checked
-                        ? 'border-primary/60 bg-primary/10'
-                        : 'border-line bg-card hover:border-line hover:bg-elevated'
-                    }`}
-                  >
-                    <Cover
-                      seed={playlist.id}
-                      title={playlist.title}
-                      imageUrl={playlist.coverUrl}
-                      className="h-12 w-12 shrink-0 text-sm"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-white">{playlist.title}</span>
-                      <span className="block truncate text-xs text-muted">{playlist.description ?? ''}</span>
-                    </span>
-                    <span
-                      aria-hidden
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                        checked ? 'border-primary bg-primary text-black' : 'border-line text-transparent'
+        <div className="mt-7 grid gap-x-7 gap-y-10 c-lg:grid-cols-2">
+          <section>
+            <SectionTitle>{t('Tes playlists')}</SectionTitle>
+            <ul className="-mx-2 mt-3 space-y-1.5">
+              {playlists.map((playlist) => {
+                const checked = selected.includes(playlist.id);
+                return (
+                  <li key={playlist.id}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      onClick={() => toggle(playlist.id)}
+                      className={`flex w-full items-center gap-3.5 rounded-[10px] px-2.5 py-2 text-left transition ${
+                        checked ? 'bg-elevated' : 'hover:bg-elevated/60'
                       }`}
                     >
-                      <Blend size={13} />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Mode de mix</p>
-              <div className="flex gap-2" role="radiogroup" aria-label="Mode de mix">
-                {MODES.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === option.id}
-                    onClick={() => setMode(option.id)}
-                    className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                      mode === option.id ? 'bg-primary text-black' : 'bg-elevated text-subtle hover:text-white'
-                    }`}
-                    title={option.hint}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+                      <Cover imageUrl={playlist.coverUrl} className="h-[52px] w-[52px] !rounded-md" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-bold">{playlist.title}</span>
+                        <span className="block truncate text-sm text-muted">{playlist.description}</span>
+                      </span>
+                      <span
+                        className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full ${
+                          checked ? 'bg-primary text-primary-contrast' : 'border-2 border-muted/60'
+                        }`}
+                      >
+                        {checked && <Check size={15} strokeWidth={3} />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-5 flex items-center gap-3">
+              <span className="font-bold">{t('Ranger par')}</span>
+              <Chips label={t('Ranger par')} options={MODES} value={mode} onChange={setMode} />
             </div>
-            <button
-              type="button"
-              onClick={() => void startMix()}
-              disabled={selected.size === 0 || busy}
-              className="flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-black transition enabled:hover:scale-[1.02] disabled:opacity-40"
+            <p className="mt-2 text-sm text-muted">{t(HINTS[mode])}</p>
+            <Button
+              size="lg"
+              icon={Blend}
+              busy={busy}
+              disabled={selected.length === 0}
+              onClick={() => void start()}
+              className="mt-5 max-md:w-full"
             >
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} fill="currentColor" />}
-              Mixer et lire
-            </button>
-          </div>
-
-          {message ? <p className="mt-4 text-sm text-danger">{message}</p> : null}
-          {totalTitles > 0 && selected.size > 0 ? (
-            <p className="mt-3 text-xs text-muted">
-              {selected.size} playlist(s) sélectionnée(s)
-              {mode === 'ai' ? ' · le mode IA est limité aux 50 premiers titres' : ''}.
-            </p>
-          ) : null}
-          {preview.length > 0 ? (
-            <p className="mt-3 flex items-center gap-2 text-xs text-subtle">
-              <Wand2 size={13} /> {preview.length} titres dans l'ordre du mix — la file de lecture est prête.
-            </p>
-          ) : null}
-        </>
+              {t('Mixer et lire')}
+            </Button>
+            {message && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {message}
+              </p>
+            )}
+          </section>
+          <section className="min-w-0">
+            <div className="mb-3 flex items-baseline justify-between">
+              <SectionTitle>{t('L’ordre du mix')}</SectionTitle>
+              {order.length > 0 && <span className="text-sm text-muted">{countTracks(order.length)}</span>}
+            </div>
+            {order.length > 0 ? (
+              <Order tracks={order} />
+            ) : (
+              <p className="rounded-panel bg-elevated p-5 leading-relaxed text-subtle">
+                {t('Ton mix s’affichera ici, titre par titre, avec le passage prévu entre chacun.')}
+              </p>
+            )}
+          </section>
+        </div>
       )}
-    </div>
+      {creating && <NewPlaylistModal onClose={() => setCreating(false)} />}
+    </Page>
   );
 }
