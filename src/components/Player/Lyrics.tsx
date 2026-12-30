@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { usePlayer } from '../../store/playerStore';
 import type { Track } from '../../types/music';
 import { Skeleton } from '../common/Skeleton';
+import { Button } from '../ui/ui';
 
 /** Aperçu des paroles : quatre lignes autour de celle qui est chantée. */
 export function LyricsCard({ track, onOpen }: { track: Track; onOpen: () => void }) {
@@ -56,7 +57,7 @@ export function LyricsCard({ track, onOpen }: { track: Track; onOpen: () => void
 
 /** Paroles entières ; la ligne chantée reste au tiers haut de la zone. */
 export function LyricsView({ track, className = '' }: { track: Track; className?: string }) {
-  const { lines, plain, loading } = useLyrics(track);
+  const { lines, plain, loading, failed, retry } = useLyrics(track);
   const current = useCurrentLine(lines);
   const seek = usePlayer((s) => s.seek);
   const box = useRef<HTMLDivElement>(null);
@@ -86,6 +87,18 @@ export function LyricsView({ track, className = '' }: { track: Track; className?
             style={{ width: `${width}%` }}
           />
         ))}
+      </div>
+    );
+  }
+  if (failed) {
+    return (
+      <div className={`flex flex-col items-start justify-center gap-5 ${className}`}>
+        <p className="max-w-sm text-3xl font-black leading-tight text-white/45">
+          {t('Les paroles sont momentanément indisponibles.')}
+        </p>
+        <Button kind="light" onClick={retry}>
+          {t('Réessayer')}
+        </Button>
       </div>
     );
   }

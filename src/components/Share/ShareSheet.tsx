@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 import { useCoverPalette } from '../../hooks/useCoverPalette';
-import { useLyrics } from '../../hooks/useLyrics';
+import { useLyrics, useTrackDuration } from '../../hooks/useLyrics';
 import { t } from '../../i18n';
 import { usePlayer } from '../../store/playerStore';
 import { useShare } from '../../store/shareStore';
@@ -133,7 +133,7 @@ function Sheet({ track }: { track: Track }) {
   const [ready, setReady] = useState<{ key: string; file: File } | null>(null);
   const alive = useRef(true);
 
-  const duration = track.duration;
+  const duration = useTrackDuration(track);
   // Passage proposé : là où on écoute, sinon le refrain.
   const [proposed] = useState(() => {
     const player = usePlayer.getState();

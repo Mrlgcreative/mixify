@@ -64,6 +64,7 @@ export const chromeEn: Record<string, string> = {
   'Aucune notification pour l’instant.': 'No notifications yet.',
   'Non lue': 'Unread',
   'Pas encore de paroles pour cette chanson.': 'No lyrics for this song yet.',
+  'Les paroles sont momentanément indisponibles.': 'Lyrics are unavailable right now.',
   'Lecteur': 'Player',
   'En lecture': 'Now playing',
   'À suivre': 'Up next',

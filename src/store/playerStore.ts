@@ -420,7 +420,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
       index = queue.length - 1;
     }
 
-    set({ queue, currentIndex: index, currentTrack: track });
+    set({ queue, currentIndex: index, currentTrack: track, duration: track.duration });
     await engine.play(track, await resolveStreamUrl(track), 0);
     playPending = false;
     // Lecture remplacée ou pause survenue pendant le chargement : on ne relance pas.
@@ -485,7 +485,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
         return;
       }
       const track = queue[nextIndex];
-      set({ currentIndex: nextIndex, currentTrack: track });
+      set({ currentIndex: nextIndex, currentTrack: track, duration: track.duration });
       await engine.play(track, await resolveStreamUrl(track), 0);
       set({ isPlaying: true, position: 0, duration: track.duration });
       setMediaMetadata(track);
@@ -506,7 +506,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
       const previousIndex = currentIndex > 0 ? currentIndex - 1 : queue.length - 1;
       const track = queue[previousIndex];
       if (!track) return;
-      set({ currentIndex: previousIndex, currentTrack: track });
+      set({ currentIndex: previousIndex, currentTrack: track, duration: track.duration });
       await engine.play(track, await resolveStreamUrl(track), 0);
       set({ isPlaying: true, position: 0, duration: track.duration });
       setMediaMetadata(track);

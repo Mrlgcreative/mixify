@@ -1462,19 +1462,29 @@ export interface LyricsResult {
   syncedLyrics?: string | null;
 }
 
+/** Recherches déjà faites : le panneau, le lecteur et le partage lisent la même chanson. */
+const lyricsCache = new Map<string, Promise<LyricsResult | null>>();
+const LYRICS_CACHE_SIZE = 50;
+
 /** Paroles trouvées par le serveur (null si la chanson n'en a pas). */
-export async function lyricsRequest(
+export function lyricsRequest(
   artist: string,
   title: string,
   duration: number,
 ): Promise<LyricsResult | null> {
-  const query = new URLSearchParams({ artist, title, duration: String(duration) });
-  try {
-    return await request<LyricsResult>(`/api/lyrics?${query.toString()}`);
-  } catch (error) {
+  const query = new URLSearchParams({ artist, title, duration: String(duration) }).toString();
+  const known = lyricsCache.get(query);
+  if (known) return known;
+
+  const search = request<LyricsResult>(`/api/lyrics?${query}`).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) return null;
+    // Une panne n'est pas retenue : la prochaine demande repart au serveur.
+    lyricsCache.delete(query);
     throw error;
-  }
+  });
+  if (lyricsCache.size >= LYRICS_CACHE_SIZE) lyricsCache.delete(lyricsCache.keys().next().value!);
+  lyricsCache.set(query, search);
+  return search;
 }
 
 /** Détail d'un morceau par id (reprise de lecture depuis l'autre appareil). */
