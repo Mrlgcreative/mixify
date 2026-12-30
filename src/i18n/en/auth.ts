@@ -124,6 +124,7 @@ export const authEn: Record<string, string> = {
   'Ton adresse n’est pas encore vérifiée. Clique sur le lien de l’email.': 'Your address isn\'t verified yet. Click the link in the email.',
   'Regarde tes e-mails': 'Check your email',
   'On a envoyé un lien à': 'We sent a link to',
-  'Clique dessus, puis reviens ici.': 'Click it, then come back here.',
+  'Ouvre-le ici ou sur ton téléphone : cette page continue toute seule.':
+    'Open it here or on your phone: this page continues by itself.',
   'C’est fait, continuer': 'Done, continue',
 };

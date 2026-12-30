@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 import { Button } from '../ui/ui';
 import { AuthLayout, AuthTitle, WIDE_BUTTON } from './AuthLayout';
+import { useEmailVerified } from './useEmailVerified';
 
 /**
  * Écran bloquant : le compte existe, mais l'adresse n'est pas confirmée.
@@ -17,6 +18,8 @@ export function VerificationGate() {
   const logout = useAuthStore((s) => s.logout);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEmailVerified(user?.id);
 
   if (!user) return null;
 
@@ -58,7 +61,7 @@ export function VerificationGate() {
       </div>
       <p className="mt-3.5 text-[17px] leading-relaxed text-subtle">
         {t('On a envoyé un lien à')} <b className="break-all text-text">{user.email}</b>.{' '}
-        {t('Clique dessus, puis reviens ici.')}
+        {t('Ouvre-le ici ou sur ton téléphone : cette page continue toute seule.')}
       </p>
       <div className="mt-7 space-y-3">
         <Button busy={busy} onClick={() => void refresh()} className={WIDE_BUTTON}>
