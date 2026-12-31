@@ -157,7 +157,9 @@ function drawCover(
     const side = Math.min(width, height);
     ctx.drawImage(cover, (width - side) / 2, (height - side) / 2, side, side, x, y, size, size);
   } else {
-    drawMark(ctx, x + size * 0.32, y + size * 0.32, size * 0.36, PAPER);
+    ctx.fillStyle = '#242427';
+    ctx.fillRect(x, y, size, size);
+    drawMark(ctx, x + size * 0.25, y + size * 0.25, size * 0.5, GOLD);
   }
   ctx.restore();
 }

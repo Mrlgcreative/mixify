@@ -15,7 +15,7 @@ interface CoverProps {
 
 const RADIUS = { card: 'rounded-card', panel: 'rounded-panel', full: 'rounded-full' };
 
-/** Pochette : l'image, sinon la marque Mixify (ou un profil) sur fond or. */
+/** Pochette : l'image, sinon le « m » en or sur fond noir, ou un profil sur fond or. */
 export function Cover({
   title = '',
   className = '',
@@ -40,7 +40,9 @@ export function Cover({
       role={title ? 'img' : undefined}
       aria-label={title || undefined}
       aria-hidden={title ? undefined : true}
-      className={`flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-contrast ${RADIUS[rounded]} ${className}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden ${
+        fallback === 'profile' ? 'bg-primary text-primary-contrast' : 'bg-[#242427] text-[#F3C24B]'
+      } ${RADIUS[rounded]} ${className}`}
     >
       {fallback === 'profile' ? (
         <UserRound className="h-[46%] w-[46%]" strokeWidth={1.8} />
