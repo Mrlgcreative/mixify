@@ -1,5 +1,5 @@
 import type { Track } from '../types/music';
-import { trackLabel } from './trackLabel';
+import { trackLabel } from './trackLabel.ts';
 
 const tidy = (value: string) => value.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 const SEPARATOR = /\s*[,&]\s*|\s+x\s+|\s+(?:feat|ft)\.?\s+/i;
@@ -79,13 +79,13 @@ const MIN_STYLE_TRACKS = 2;
 const MIN_VOICE_TRACKS = 3;
 const MAX_VOICE_STATIONS = 8;
 
-const styleOf = (track: Track): string | null => {
+export const styleOf = (track: Track): string | null => {
   const genre = track.genre?.trim();
   if (!genre) return null;
   return STYLES.find(([pattern]) => pattern.test(genre))?.[1] ?? genre;
 };
 
-const slug = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+export const slug = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
 
 /** Radios tirées du catalogue : chaque style présent, puis chaque chanteur bien fourni. */
 export function radioStations(catalogue: Track[]): { styles: Station[]; singers: Station[] } {

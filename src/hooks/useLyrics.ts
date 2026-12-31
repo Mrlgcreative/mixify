@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { lyricsRequest } from '../api/musicApi';
 import type { Track } from '../types/music';
 import { lineIndexAt, parseLyrics, type LyricLine } from '../utils/lyricLines';
 import { isGuest } from '../store/guestStore';
 import { usePlayer } from '../store/playerStore';
+import { rememberSingable } from '../utils/singable';
 import { useAsync } from './useMusicApi';
 
 export interface Lyrics {
@@ -33,9 +34,11 @@ export function useTrackDuration(track: Track | null): number {
  * Paroles d'un titre : celles de l'artiste, sinon la recherche du serveur. La
  * durée retrouve la chanson quand le compte qui publie n'est pas l'interprète.
  */
-export function useLyrics(track: Track | null): Lyrics {
+export function useLyrics(track: Track | null, known = 0): Lyrics {
   const stored = track?.lyrics?.trim() || null;
-  const duration = Math.round(useTrackDuration(track));
+  const measured = useTrackDuration(track);
+  // Une durée déjà connue ne change pas quand la chanson démarre.
+  const duration = Math.round(known || measured);
   // La chanson démarre : sa durée arrive dans un instant.
   const starting = usePlayer(
     (s) => Boolean(track) && !stored && duration === 0 && s.isPlaying && s.currentTrack?.id === track?.id,
@@ -50,6 +53,10 @@ export function useLyrics(track: Track | null): Lyrics {
   const found = loading ? null : data;
   const source = stored ?? found?.syncedLyrics ?? null;
   const lines = useMemo(() => parseLyrics(source), [source]);
+  const id = track?.id;
+  useEffect(() => {
+    if (id && !stored && lines.length > 0) rememberSingable(id, duration);
+  }, [duration, id, lines, stored]);
   const plain = (stored ?? found?.paroles ?? '').replace(/\n\n\*{3}.*$/s, '').trim();
   return {
     lines,

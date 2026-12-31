@@ -119,7 +119,7 @@ interface PlayerStore extends PlayerState {
   mixPlanKey: string | null;
   mixPlanPending: boolean;
 
-  playTrack: (track: Track | undefined, context?: Track[]) => Promise<void>;
+  playTrack: (track: Track | undefined, context?: Track[], startAt?: number) => Promise<void>;
   toggle: () => Promise<void>;
   /** Affiche un titre prêt à être lancé, sans le jouer. */
   cue: (track: Track) => void;
@@ -295,10 +295,10 @@ export const usePlayer = create<PlayerStore>((set, get) => {
   };
 
   /** Lance un titre ; en cas d'échec, prévient et laisse le bouton lecture réessayer. */
-  const start = async (track: Track): Promise<boolean> => {
+  const start = async (track: Track, startAt = 0): Promise<boolean> => {
     set({ notice: null });
     try {
-      await engine.play(track, await resolveStreamUrl(track), 0);
+      await engine.play(track, await resolveStreamUrl(track), startAt);
       return true;
     } catch (cause) {
       // Un autre titre a été choisi entre-temps : cet échec ne le concerne pas.
@@ -436,7 +436,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     mixPlanKey: null,
     mixPlanPending: false,
 
-  async playTrack(track, context) {
+  async playTrack(track, context, startAt = 0) {
     // `playlist.tracks[0]` ou `liked[0]` peut être vide selon l'API : sans
     // ce garde-fou, la lecture d'une liste vide plante sur track.duration.
     if (!track) return;
@@ -458,7 +458,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     }
 
     set({ queue, currentIndex: index, currentTrack: track, duration: lengthOf(track), cued: false });
-    const started = await start(track);
+    const started = await start(track, startAt);
     if (generation !== playGeneration && !started) return;
     playPending = false;
     if (!started) return;
@@ -467,7 +467,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
       engine.pause();
       return;
     }
-    set({ isPlaying: true, position: 0, duration: lengthOf(track) });
+    set({ isPlaying: true, position: startAt, duration: lengthOf(track) });
     setMediaMetadata(track);
     setMediaPlaybackState('playing');
     void requestWakeLock();
