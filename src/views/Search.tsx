@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { SearchX, X } from 'lucide-react';
+import { ArrowUpLeft, Search, SearchX, X } from 'lucide-react';
 
 import { Cover } from '../components/common/Cover';
 import { TracksSkeleton, usePlayList } from '../components/common/Detail';
@@ -11,6 +11,7 @@ import { useSearch, useTracks } from '../hooks/useMusicApi';
 import { t } from '../i18n';
 import { useRouter } from '../store/routerStore';
 import type { SearchResults, Track } from '../types/music';
+import { fold, typedLength } from '../utils/searchCatalogue';
 import { coverOf } from '../utils/track';
 import { trackLabel } from '../utils/trackLabel';
 
@@ -56,22 +57,148 @@ function saveRecent(list: string[]) {
 
 interface SearchViewProps {
   query: string;
-  onSearch: (query: string) => void;
+  /** Recherche validée : page complète des résultats. */
+  opened: boolean;
+  onType: (query: string) => void;
+  onOpen: (query: string) => void;
 }
 
-export function SearchView({ query, onSearch }: SearchViewProps) {
+export function SearchView({ query, opened, onType, onOpen }: SearchViewProps) {
   return (
     <Page>
       {/* La barre du haut n'existe pas sur téléphone. */}
-      <SearchField
-        tall
-        value={query}
-        onChange={onSearch}
-        placeholder={t('Une chanson, un artiste…')}
+      <form
+        role="search"
         className="mb-6 md:hidden"
-      />
-      {query.trim() ? <Results query={query} /> : <Explore onSearch={onSearch} />}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onOpen(query);
+          // Range le clavier du téléphone.
+          (document.activeElement as HTMLElement | null)?.blur();
+        }}
+      >
+        <SearchField tall value={query} onChange={onType} placeholder={t('Une chanson, un artiste…')} />
+      </form>
+      {!query.trim() ? (
+        <Explore onSearch={onOpen} />
+      ) : opened ? (
+        <Results query={query} />
+      ) : (
+        <Suggestions query={query} onType={onType} onOpen={onOpen} />
+      )}
     </Page>
+  );
+}
+
+/** Pendant la frappe : les mots proposés, puis les résultats dans une seule liste. */
+function Suggestions({ query, onType, onOpen }: Omit<SearchViewProps, 'opened'>) {
+  const { data, words, error, retry } = useSearch(query);
+  const go = useRouter((s) => s.go);
+
+  if (error) return <ErrorState title={t('Recherche indisponible')} error={error} onRetry={retry} />;
+  if (!data) return <TracksSkeleton rows={8} />;
+
+  const links = [
+    ...data.artists.slice(0, 2).map((artist) => ({
+      id: artist.id,
+      title: artist.name,
+      detail: t('Artiste'),
+      imageUrl: artist.imageUrl,
+      round: true,
+      select: () => go('artist-page', { id: artist.id }),
+    })),
+    ...data.albums.filter(({ title }) => fold(title).includes(fold(query))).slice(0, 2).map((album) => ({
+      id: album.id,
+      title: album.title,
+      detail: [t('Album'), album.artist?.name].filter(Boolean).join(' · '),
+      imageUrl: album.coverUrl,
+      round: false,
+      select: () => go('album', { id: album.id }),
+    })),
+    ...data.playlists.slice(0, 2).map((playlist) => ({
+      id: playlist.id,
+      title: playlist.title,
+      detail: t('Playlist'),
+      imageUrl: playlist.coverUrl,
+      round: false,
+      select: () => go('playlist', { id: playlist.id }),
+    })),
+  ];
+  if (data.tracks.length + links.length === 0) return <NoResult query={query} />;
+
+  return (
+    <div className="-mx-2 md:-mx-3">
+      <ul aria-label={t('Suggestions')}>
+        {words.map((word) => {
+          const typed = typedLength(word, query);
+          return (
+            <li key={word} className="relative flex h-[46px] items-center gap-3.5 rounded-card px-2 text-muted hover:bg-elevated/60 md:px-3">
+              <button type="button" onClick={() => onOpen(word)} aria-label={word} className="absolute inset-0 rounded-card" />
+              <span className="pointer-events-none flex w-[42px] shrink-0 justify-center">
+                <Search size={18} aria-hidden="true" />
+              </span>
+              <span className="pointer-events-none min-w-0 flex-1 truncate text-[15.5px]">
+                {word.slice(0, typed)}
+                <b className="font-bold text-text">{word.slice(typed)}</b>
+              </span>
+              <button
+                type="button"
+                aria-label={t('Compléter avec « {word} »', { word })}
+                // Garde le curseur dans le champ.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onType(`${word} `)}
+                className="relative -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:text-text"
+              >
+                <ArrowUpLeft size={18} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <TrackList
+        tracks={data.tracks.slice(0, 6)}
+        context={data.tracks}
+        detail={(track) => `${t('Titre')} · ${trackLabel(track).artist}`}
+        className="mt-2"
+      />
+      <ul>
+        {links.map((link) => (
+          <li key={link.id}>
+            <button
+              type="button"
+              onClick={link.select}
+              className="flex h-[58px] w-full items-center gap-3.5 rounded-card px-2 text-left hover:bg-elevated/60 md:px-3"
+            >
+              <Cover
+                imageUrl={link.imageUrl}
+                rounded={link.round ? 'full' : 'card'}
+                fallback={link.round ? 'profile' : 'logo'}
+                className={`h-[42px] w-[42px] ${link.round ? '' : '!rounded-[5px]'}`}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-bold">{link.title}</span>
+                <span className="block truncate text-sm text-muted">{link.detail}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={() => onOpen(query)}
+        className="mt-3 rounded-full px-2 py-2.5 text-[15px] font-bold text-muted hover:text-text md:px-3"
+      >
+        {t('Voir tous les résultats')}
+      </button>
+    </div>
+  );
+}
+
+function NoResult({ query }: { query: string }) {
+  return (
+    <EmptyState icon={SearchX} title={t('Aucun résultat')}>
+      {t('Aucun résultat pour « {query} ». Essaie un autre mot-clé.', { query })}
+    </EmptyState>
   );
 }
 
@@ -151,9 +278,9 @@ function Explore({ onSearch }: { onSearch: (query: string) => void }) {
 /** L'artiste dont le nom correspond, sinon le premier titre. */
 function BestResult({ query, results }: { query: string; results: SearchResults }) {
   const go = useRouter((s) => s.go);
-  const needle = query.trim().toLowerCase();
+  const needle = fold(query);
   const artist =
-    results.artists.find(({ name }) => name.toLowerCase().includes(needle)) ??
+    results.artists.find(({ name }) => fold(name).startsWith(needle)) ??
     (results.tracks.length === 0 ? results.artists[0] : undefined);
   const track: Track | undefined = results.tracks[0];
   const tracks = artist ? results.tracks.filter((item) => item.artist.id === artist.id) : results.tracks;
@@ -189,7 +316,9 @@ const GRID = 'mt-3.5 grid grid-cols-2 gap-x-4 gap-y-6 c-md:grid-cols-4 c-2xl:gri
 function Results({ query }: { query: string }) {
   const { data, loading, error, retry } = useSearch(query);
   const go = useRouter((s) => s.go);
-  const [kind, setKind] = useState<Kind>('all');
+  const [chosen, setKind] = useState<Kind>('all');
+  // La lettre suivante peut vider la rubrique choisie.
+  const kind = chosen !== 'all' && data?.[chosen].length ? chosen : 'all';
 
   const total = data
     ? data.tracks.length + data.albums.length + data.artists.length + data.playlists.length
@@ -211,13 +340,7 @@ function Results({ query }: { query: string }) {
 
   if (error) return <ErrorState title={t('Recherche indisponible')} error={error} onRetry={retry} />;
   if (loading || !data) return <TracksSkeleton rows={8} />;
-  if (total === 0) {
-    return (
-      <EmptyState icon={SearchX} title={t('Aucun résultat')}>
-        {t('Aucun résultat pour « {query} ». Essaie un autre mot-clé.', { query })}
-      </EmptyState>
-    );
-  }
+  if (total === 0) return <NoResult query={query} />;
 
   const all = kind === 'all';
   const shows = (name: Kind, count: number) => count > 0 && (all || kind === name);

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, ApiError } from '../api/musicApi';
 import type { ChartPeriod } from '../api/musicApi';
 import { useLibraryStore } from '../store/libraryStore';
+import { useSearchIndex } from '../store/searchIndex';
 import { t } from '../i18n';
+import { searchCatalogue, suggestWords } from '../utils/searchCatalogue';
 import type {
   ArtistDashboard,
   ArtistStats,
@@ -85,19 +87,23 @@ export function useStories(): AsyncState<Story[]> {
   return useAsync(() => api.getStories(), []);
 }
 
-/** Recherche, lancée quand la frappe s'arrête. */
-export function useSearch(query: string, delay = 250): AsyncState<SearchResults> {
-  const [settled, setSettled] = useState(query.trim());
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(query.trim()), delay);
-    return () => clearTimeout(timer);
-  }, [query, delay]);
-  const state = useAsync(
-    async () =>
-      settled ? api.search(settled) : { tracks: [], albums: [], artists: [], playlists: [] },
-    [settled],
-  );
-  return { ...state, loading: state.loading || settled !== query.trim() };
+/** Âge au-delà duquel la recherche relit le catalogue, sans rien bloquer à l'écran. */
+const SEARCH_FRESH_MS = 60_000;
+
+/**
+ * Recherche immédiate dans le catalogue gardé sur l'appareil. Le serveur ne sert
+ * qu'à le tenir à jour ; on ne l'attend qu'à la toute première visite.
+ */
+export function useSearch(
+  query: string,
+): Omit<AsyncState<SearchResults>, 'notFound'> & { words: string[] } {
+  const index = useSearchIndex((state) => state.index);
+  const { loading, error, retry } = useAsync(async () => {
+    if (Date.now() - useSearchIndex.getState().at > SEARCH_FRESH_MS) await api.refreshSearch();
+  }, []);
+  const data = useMemo(() => (index ? searchCatalogue(index, query) : null), [index, query]);
+  const words = useMemo(() => (index ? suggestWords(index, query) : []), [index, query]);
+  return { data, words, loading: !index && loading, error: index ? null : error, retry };
 }
 
 /** Détail d'une playlist. */

@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import type { AuthUser, Role } from '../types/auth';
 import { codeChallenge, parseMobileAuthUrl, randomVerifier } from '../utils/pkce';
 import { t } from '../i18n';
-import { albumsOf } from '../utils/track';
+import { forgetSearchPlaylists, useSearchIndex } from '../store/searchIndex';
 import type {
   Artist,
   ArtistDashboard,
@@ -20,7 +20,6 @@ import type {
   MixTransition,
   Playlist,
   ProfileFollows,
-  SearchResults,
   Shelf,
   Story,
   StoryComment,
@@ -52,6 +51,7 @@ export function getToken(): string | null {
 }
 
 export function setToken(token: string | null): void {
+  forgetSearchPlaylists();
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
@@ -512,7 +512,8 @@ export interface MusicApi {
   getMixes(): Promise<Mix[]>;
   /** Classement des titres les plus écoutés sur la période (semaine/mois/année). */
   getChart(period: ChartPeriod): Promise<Track[]>;
-  search(query: string): Promise<SearchResults>;
+  /** Met à jour le catalogue gardé sur l'appareil pour la recherche. */
+  refreshSearch(): Promise<void>;
   getPlaylist(id: string): Promise<Playlist>;
   getLibrary(): Promise<Library>;
   getStreamUrl(track: Track): Promise<string>;
@@ -635,6 +636,9 @@ class MixifyApi implements MusicApi {
     const mappedTracks = tracks.map(toTrack);
     const mappedUpcoming = upcomingTracks.map(toTrack);
     const mappedArtists = artists.map(toArtist);
+    // L'accueil vient de tout lire : la recherche est prête avant la première lettre.
+    this.catalogue = { at: Date.now(), tracks: Promise.resolve(mappedTracks) };
+    useSearchIndex.getState().feed({ tracks: mappedTracks, artists: mappedArtists, playlists });
     const withTempo = mappedTracks.filter((track) => track.bpm);
     const byPlays = (a: Track, b: Track) => (b.plays ?? 0) - (a.plays ?? 0);
     const hour = new Date().getHours();
@@ -785,23 +789,13 @@ class MixifyApi implements MusicApi {
     };
   }
 
-  async search(query: string): Promise<SearchResults> {
-    const q = query.trim();
-    const [{ tracks }, { artists }, playlists] = await Promise.all([
-      request<{ tracks: ApiTrack[] }>(`/api/tracks?search=${encodeURIComponent(q)}`),
-      request<{ artists: ApiArtist[] }>(`/api/artists?search=${encodeURIComponent(q)}`),
+  async refreshSearch(): Promise<void> {
+    const [tracks, { artists }, playlists] = await Promise.all([
+      this.getTracks(),
+      request<{ artists: ApiArtist[] }>('/api/artists'),
       this.myPlaylists().catch(() => []),
     ]);
-    const needle = q.toLowerCase();
-    const found = tracks.map(toTrack);
-
-    return {
-      tracks: found,
-      // Le serveur ne cherche pas les albums : ils viennent des titres trouvés.
-      albums: albumsOf(found),
-      artists: artists.map(toArtist),
-      playlists: playlists.filter((playlist) => playlist.title.toLowerCase().includes(needle)),
-    };
+    useSearchIndex.getState().feed({ tracks, artists: artists.map(toArtist), playlists });
   }
 
   async getPlaylist(id: string): Promise<Playlist> {

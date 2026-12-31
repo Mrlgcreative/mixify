@@ -12,10 +12,10 @@
     "mobile:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.3",
+    "@capacitor/android": "^8.7.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/browser": "^8.0.5",
-    "@capacitor/core": "^8.5.3",
+    "@capacitor/core": "^8.7.2",
     "@capgo/capacitor-media-session": "^8.1.6",
     "@soundtouchjs/audio-worklet": "^2.1.1",
     "@types/qrcode": "^1.5.6",

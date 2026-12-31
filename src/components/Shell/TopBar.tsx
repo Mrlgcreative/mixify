@@ -59,9 +59,11 @@ export function AccountMenu({ size = 38 }: { size?: number }) {
 export function TopBar({
   query,
   onQueryChange,
+  onOpenQuery,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
+  onOpenQuery: (query: string) => void;
 }) {
   const view = useRouter((s) => s.route.view);
   const go = useRouter((s) => s.go);
@@ -94,7 +96,10 @@ export function TopBar({
           onFocus={() => {
             if (view !== 'search') go('search');
           }}
-          onSubmit={(event) => event.preventDefault()}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onOpenQuery(query);
+          }}
         >
           <SearchField
             tall

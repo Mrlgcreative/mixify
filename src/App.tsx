@@ -59,18 +59,22 @@ function sharedTrackIdFromPath(): string | null {
 function Screen({
   route,
   query,
+  opened,
   onQueryChange,
+  onOpenQuery,
 }: {
   route: Route;
   query: string;
+  opened: boolean;
   onQueryChange: (query: string) => void;
+  onOpenQuery: (query: string) => void;
 }) {
   const id = route.id ?? '';
   switch (route.view) {
     case 'home':
       return <Home />;
     case 'search':
-      return <SearchView query={query} onSearch={onQueryChange} />;
+      return <SearchView query={query} opened={opened} onType={onQueryChange} onOpen={onOpenQuery} />;
     case 'charts':
       return <ChartsView />;
     case 'library':
@@ -105,6 +109,8 @@ function Shell() {
   const route = useRouter((s) => s.route);
   const hasTrack = usePlayer((s) => Boolean(s.currentTrack));
   const [query, setQuery] = useState('');
+  /** Dernière recherche validée : la page complète, au lieu des suggestions. */
+  const [openedQuery, setOpenedQuery] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
   useDownloadsSync();
 
@@ -119,6 +125,10 @@ function Shell() {
       useRouter.getState().go('search');
     }
   };
+  const openQuery = (value: string) => {
+    setOpenedQuery(value.trim());
+    changeQuery(value);
+  };
   const wide = WIDE.includes(route.view);
 
   return (
@@ -127,7 +137,7 @@ function Shell() {
         <Admin tab={route.tab} />
       ) : (
         <>
-          <TopBar query={query} onQueryChange={changeQuery} />
+          <TopBar query={query} onQueryChange={changeQuery} onOpenQuery={openQuery} />
           <div
             className={`flex min-h-0 flex-1 md:gap-2 md:px-2 ${hasTrack ? '' : 'md:pb-2'}`}
           >
@@ -142,7 +152,13 @@ function Shell() {
                 }`}
               >
                 <div className="cq min-h-full">
-                  <Screen route={route} query={query} onQueryChange={changeQuery} />
+                  <Screen
+                    route={route}
+                    query={query}
+                    opened={openedQuery === query.trim()}
+                    onQueryChange={changeQuery}
+                    onOpenQuery={openQuery}
+                  />
                 </div>
               </div>
             </main>
