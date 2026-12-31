@@ -8,6 +8,7 @@ import {
   type PlaybackSession,
 } from '../../api/musicApi';
 import { usePlayer } from '../../store/playerStore';
+import { isGuest } from '../../store/guestStore';
 import { useRealtime } from '../Realtime/useRealtime';
 
 const REPORT_MS = 5000;
@@ -19,9 +20,12 @@ const REPORT_MS = 5000;
 export function usePlaybackSync() {
   const [session, setSession] = useState<PlaybackSession | null>(null);
   const lastCommandAt = useRef(0);
+  // Un visiteur n'a qu'un appareil : rien à partager avec un autre.
+  const guest = isGuest();
 
   // Session initiale immédiate, le canal temps réel prend le relais.
   useEffect(() => {
+    if (guest) return;
     let stopped = false;
     void playbackSessionRequest()
       .then(({ session: fresh }) => {
@@ -31,7 +35,7 @@ export function usePlaybackSync() {
     return () => {
       stopped = true;
     };
-  }, []);
+  }, [guest]);
 
   useRealtime(['playback'], (event) => {
     const playback = event.data.playback as PlaybackSession | null;
@@ -40,7 +44,7 @@ export function usePlaybackSync() {
         ? playback
         : null,
     );
-  });
+  }, { enabled: !guest });
 
   // Exécution des commandes distantes (seule la sortie joue de fait).
   useEffect(() => {
@@ -83,7 +87,7 @@ export function usePlaybackSync() {
   // Battement : seule la sortie écrit la progression.
   const currentTrack = usePlayer((s) => s.currentTrack);
   useEffect(() => {
-    if (!currentTrack || (session && session.output !== 'web')) return;
+    if (guest || !currentTrack || (session && session.output !== 'web')) return;
     let stopped = false;
     const report = () => {
       if (stopped) return;
@@ -108,7 +112,7 @@ export function usePlaybackSync() {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [currentTrack, session?.output]);
+  }, [guest, currentTrack, session?.output]);
 
   const switchOutput = useCallback(async (target: 'web' | 'mobile') => {
     await playbackCommandRequest({ action: 'setOutput', by: 'web', target });

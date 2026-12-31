@@ -14,18 +14,33 @@ import { Register } from './Register';
 type Step = 'login' | 'register' | 'qr';
 
 /** Entrée du site : connexion, inscription ou code à scanner. */
-export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 'register' }) {
+export function AuthScreen({
+  initialMode = 'login',
+  onClose,
+}: {
+  initialMode?: 'login' | 'register';
+  /** Retour au site, sans compte. */
+  onClose: () => void;
+}) {
   const [step, setStep] = useState<Step>(initialMode);
   const open = (next: Step) => {
     useAuthStore.getState().clearError();
     setStep(next);
   };
   if (step === 'qr') return <QrLogin onBack={() => open('login')} />;
-  if (step === 'register') return <Register onLogin={() => open('login')} />;
-  return <Login onQr={() => open('qr')} onRegister={() => open('register')} />;
+  if (step === 'register') return <Register onLogin={() => open('login')} onClose={onClose} />;
+  return <Login onClose={onClose} onQr={() => open('qr')} onRegister={() => open('register')} />;
 }
 
-function Login({ onQr, onRegister }: { onQr: () => void; onRegister: () => void }) {
+function Login({
+  onQr,
+  onRegister,
+  onClose,
+}: {
+  onQr: () => void;
+  onRegister: () => void;
+  onClose: () => void;
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -45,7 +60,7 @@ function Login({ onQr, onRegister }: { onQr: () => void; onRegister: () => void 
   };
 
   return (
-    <AuthLayout art="palmier">
+    <AuthLayout art="palmier" onBack={onClose}>
       <AuthTitle>{t('Bon retour')}</AuthTitle>
       <div className="mt-7 space-y-3">
         <GoogleButton />
@@ -82,6 +97,11 @@ function Login({ onQr, onRegister }: { onQr: () => void; onRegister: () => void 
         {t('Pas encore de compte ?')}{' '}
         <button type="button" onClick={onRegister} className="font-bold text-accent-text hover:underline">
           {t('Créer un compte')}
+        </button>
+      </p>
+      <p className="mt-3 text-center">
+        <button type="button" onClick={onClose} className="py-2 font-bold text-muted hover:text-text">
+          {t('Continuer sans compte')}
         </button>
       </p>
       <p className="mt-6 text-center text-[13px] text-muted">

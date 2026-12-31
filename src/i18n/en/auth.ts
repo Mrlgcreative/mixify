@@ -75,7 +75,6 @@ export const authEn: Record<string, string> = {
   'Renvoi impossible.': 'Resend failed.',
   'Vérification impossible.': 'Verification failed.',
 
-  // Onboarding
 
   Passer: 'Skip',
 
@@ -83,14 +82,23 @@ export const authEn: Record<string, string> = {
   'Étape {n} : {title}': 'Step {n}: {title}',
   Suivant: 'Next',
 
+  // Visite sans compte
+  'La suite est gratuite': 'The rest is free',
+  'Un compte suffit pour écouter {title} en entier et la garder dans ta bibliothèque.': 'All you need is an account to hear {title} in full and keep it in your library.',
+  'Garde cette chanson': 'Keep this song',
+  'Crée ton compte gratuit pour la retrouver dans tes titres likés.': 'Create your free account to find it in your liked songs.',
+  'Suis {name}': 'Follow {name}',
+  'Crée ton compte gratuit pour savoir quand sort son prochain titre.': 'Create your free account to know when their next song comes out.',
+  'Il te faut un compte': 'You need an account',
+  'Il est gratuit : tes playlists, tes chansons likées et l’écoute en entier.': 'It\'s free: your playlists, your liked songs and full listening.',
+  'S’inscrire avec un e-mail': 'Sign up with email',
+  'Continuer avec les extraits': 'Keep listening to previews',
+  'Continuer sans compte': 'Continue without an account',
+  'Les paroles s’affichent avec un compte gratuit.': 'Lyrics are shown with a free account.',
+  'Garde tes chansons': 'Keep your songs',
+  'Avec un compte gratuit, tu écoutes en entier et tu fais tes playlists.': 'With a free account, you hear songs in full and make your own playlists.',
   // Refonte du site
   'J’ai déjà un compte': 'I already have an account',
-  'La musique d’ici, en entier': 'Music from here, in full',
-  'Les artistes publient eux-mêmes leurs chansons sur Mixify. Tu les écoutes sans intermédiaire.': 'Artists publish their own songs on Mixify. You hear them with no one in between.',
-  'Des chansons qui se suivent sans coupure': 'Songs that flow without a gap',
-  'Mixify prépare le titre suivant et cale son rythme sur celui que tu écoutes.': 'Mixify gets the next song ready and matches its beat to the one you\'re playing.',
-  'Tes titres te suivent partout': 'Your music goes where you go',
-  'Tes favoris et tes playlists sont sur ton ordinateur et sur ton téléphone, même sans réseau.': 'Your favorites and playlists are on your computer and your phone, even offline.',
   'Écris ton mot de passe.': 'Enter your password.',
   'Bon retour': 'Welcome back',
   'ou avec ton e-mail': 'or with your email',

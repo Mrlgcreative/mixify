@@ -105,4 +105,5 @@ export const chromeEn: Record<string, string> = {
   'Voir l\'album': 'Go to album',
   'Voir l\'artiste': 'Go to artist',
   'Effacer la recherche': 'Clear search',
+  'Lecture impossible. Vérifie ta connexion puis réessaie.': 'Playback failed. Check your connection and try again.',
 };

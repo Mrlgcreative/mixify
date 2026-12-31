@@ -3,6 +3,7 @@ import { Check, FileMusic, Image, Loader2, Pause, Play, Upload } from 'lucide-re
 
 import { api, type PublishStage } from '../../api/musicApi';
 import { useConfirm } from '../../components/common/ConfirmDialog';
+import { Poster } from '../../components/Share/PosterSheet';
 import { Cover } from '../../components/common/Cover';
 import { useToast } from '../../components/common/Toast';
 import { Button, TextArea, TextField } from '../../components/ui/ui';
@@ -125,25 +126,24 @@ function AudioFile({
 
 function Published({
   track,
+  artist,
   release,
   onSeeTracks,
   onAgain,
 }: {
   track: Track;
+  artist: ArtistProfile;
   release: string;
   onSeeTracks: () => void;
   onAgain: () => void;
 }) {
   const { title } = trackLabel(track);
   return (
-    <div className="flex flex-col items-center px-4 py-14 text-center">
-      <div className="relative">
-        <Cover imageUrl={track.coverUrl} className="h-[240px] w-[240px] !rounded-[14px]" />
-        <span className="absolute -bottom-4 -right-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-contrast">
-          <Check size={28} strokeWidth={3} />
-        </span>
-      </div>
-      <h1 className="mt-9 max-w-xl text-[34px] font-black leading-tight">
+    <div className="flex flex-col items-center px-4 py-12 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-contrast">
+        <Check size={28} strokeWidth={3} />
+      </span>
+      <h1 className="mt-5 max-w-xl text-[34px] font-black leading-tight">
         {release ? t('{title} est annoncé', { title }) : t('{title} est en ligne', { title })}
       </h1>
       <p className="mt-2 text-subtle">
@@ -151,11 +151,16 @@ function Published({
           ? t('Sortie le {date}', { date: formatDate(release) })
           : t('Tout le monde peut l’écouter maintenant.')}
       </p>
-      <div className="mt-7 flex flex-wrap justify-center gap-3">
-        <Button size="lg" onClick={() => useShare.getState().open(track)}>
-          {t('Partager ma chanson')}
-        </Button>
-        <Button size="lg" kind="soft" onClick={onSeeTracks}>
+      <div className="mt-8 w-full max-w-[540px]">
+        <Poster track={{ ...track, releaseAt: release || undefined }} artist={artist} />
+      </div>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        {!release && (
+          <Button kind="soft" onClick={() => useShare.getState().open(track)}>
+            {t('Partager ma chanson')}
+          </Button>
+        )}
+        <Button kind="soft" onClick={onSeeTracks}>
           {t('Voir mes morceaux')}
         </Button>
       </div>
@@ -280,7 +285,7 @@ export function Publish({
   };
 
   if (done) {
-    return <Published {...done} onSeeTracks={onSeeTracks} onAgain={() => setDone(null)} />;
+    return <Published {...done} artist={artist} onSeeTracks={onSeeTracks} onAgain={() => setDone(null)} />;
   }
 
   const percent = stage === 'check' ? 100 : progress;

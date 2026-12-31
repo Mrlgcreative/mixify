@@ -14,7 +14,7 @@ import {
 import { api } from '../../api/musicApi';
 import { tintStyle, useCoverPalette } from '../../hooks/useCoverPalette';
 import { t } from '../../i18n';
-import { useAuthStore } from '../../store/authStore';
+import { needAccount } from '../../store/guestStore';
 import { usePlayer } from '../../store/playerStore';
 import type { Story, StoryComment } from '../../types/music';
 import { timeAgo } from '../../utils/format';
@@ -67,7 +67,6 @@ function Comments({
   onClose: () => void;
 }) {
   const toast = useToast();
-  const user = useAuthStore((s) => s.user);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLUListElement>(null);
@@ -79,10 +78,7 @@ function Comments({
   const send = async () => {
     const text = draft.trim();
     if (!text || sending) return;
-    if (!user) {
-      toast.info(t('Connecte-toi pour commenter.'));
-      return;
-    }
+    if (!needAccount({ kind: 'account' })) return;
     setSending(true);
     try {
       onAdd(await api.addStoryComment(storyId, text));
@@ -162,7 +158,6 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
   const [forces, setForces] = useState<Record<string, { forced: boolean; count: number }>>({});
   const [forcing, setForcing] = useState(false);
   const story = stories[Math.min(index, stories.length - 1)];
-  const user = useAuthStore((s) => s.user);
   const toast = useToast();
   const palette = useCoverPalette(story.imageUrl);
   const { comments, add } = useComments(story.id);
@@ -253,10 +248,7 @@ export function StoriesViewer({ stories, start, onClose }: StoriesViewerProps) {
 
   const force = forces[story.id] ?? { forced: story.forced, count: story.forceCount };
   const giveForce = async () => {
-    if (!user) {
-      toast.info(t('Connecte-toi pour donner la force.'));
-      return;
-    }
+    if (!needAccount({ kind: 'account' })) return;
     setForcing(true);
     try {
       const result = await api.giveStoryForce(story.id);

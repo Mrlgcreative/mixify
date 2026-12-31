@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { ViewName } from '../types/music';
+import { needAccount } from './guestStore';
 
 /** Écran affiché. `id` pour une playlist, un album, un artiste ou une radio ; `tab` pour un onglet. */
 export interface Route {
@@ -26,12 +27,28 @@ interface RouterStore {
   setPlayerOpen: (open: boolean) => void;
 }
 
+/** Écrans liés à un compte : un visiteur est invité à en créer un. */
+const PRIVATE: ViewName[] = [
+  'library',
+  'liked',
+  'playlist',
+  'mix',
+  'story-new',
+  'artist',
+  'profile',
+  'admin',
+];
+export const isPrivate = (view: ViewName) => PRIVATE.includes(view);
+
 const pathOf = (route: Route) =>
   route.view === 'playlist' && route.id ? `/playlist/${encodeURIComponent(route.id)}` : '/';
 
 const same = (a: Route, b: Route) => a.view === b.view && a.id === b.id && a.tab === b.tab;
 
 function initialRoute(): Route {
+  // Lien « Écoute en entier » ou « Suivre » de la page publique d'un artiste.
+  const artist = new URLSearchParams(window.location.search).get('artiste');
+  if (artist) return { view: 'artist-page', id: artist };
   const id = window.location.pathname.match(/^\/playlist\/([^/]+)\/?$/)?.[1];
   if (!id) return { view: 'home' };
   try {
@@ -49,6 +66,7 @@ export const useRouter = create<RouterStore>((set, get) => ({
   playerOpen: false,
 
   go(view, extra) {
+    if (isPrivate(view) && !needAccount({ kind: 'account' })) return;
     const route: Route = { view, ...extra };
     set({ playerOpen: false });
     if (same(route, get().route)) return;

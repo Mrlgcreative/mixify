@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
 import { MediaSession } from '@capgo/capacitor-media-session';
@@ -5,6 +6,7 @@ import { MediaSession } from '@capgo/capacitor-media-session';
 import { api } from '../api/musicApi';
 import { engine } from '../audio/engine';
 import { offlineUrl } from '../audio/offline';
+import { isGuest, offerFullTrack } from './guestStore';
 import { MAX_CROSSFADE_SECONDS, MIN_CROSSFADE_SECONDS } from '../audio/crossfade';
 import type { MixPlan, PlayerState, RepeatMode, Track, TransitionMode } from '../types/music';
 
@@ -105,6 +107,8 @@ interface PlayerStore extends PlayerState {
   currentTrack: Track | null;
   /** Panneau latéral (file d'attente) ouvert. */
   queueOpen: boolean;
+  /** Titre affiché mais pas encore chargé : Lecture le charge. */
+  cued: boolean;
   /** Message d'erreur éphémère. */
   notice: string | null;
   /** Index du titre qui sera joué à la fin du titre courant. */
@@ -117,6 +121,8 @@ interface PlayerStore extends PlayerState {
 
   playTrack: (track: Track | undefined, context?: Track[]) => Promise<void>;
   toggle: () => Promise<void>;
+  /** Affiche un titre prêt à être lancé, sans le jouer. */
+  cue: (track: Track) => void;
   /** Arrête la lecture, même si un chargement est encore en cours. */
   pause: () => void;
   next: (userInitiated?: boolean) => Promise<void>;
@@ -214,7 +220,7 @@ function mixPlanKey(queue: Track[]): string | null {
 
 async function fetchMixPlan(queue: Track[], set: any, get: any): Promise<void> {
   const key = mixPlanKey(queue);
-  if (!key || get().mixPlanKey === key || get().mixPlanPending) return;
+  if (!key || isGuest() || get().mixPlanKey === key || get().mixPlanPending) return;
 
   set({ mixPlanPending: true });
   try {
@@ -245,8 +251,14 @@ async function fetchMixPlan(queue: Track[], set: any, get: any): Promise<void> {
 
 const initialSettings = loadSettings();
 
+/** Sans compte, seules les 30 premières secondes sont jouées. */
+const EXTRACT_SECONDS = 30;
+const lengthOf = (track: Track) =>
+  isGuest() ? Math.min(EXTRACT_SECONDS, track.duration || EXTRACT_SECONDS) : track.duration;
+
 /** Flux local si le titre est téléchargé, sinon URL réseau. */
 async function resolveStreamUrl(track: Track): Promise<string> {
+  if (isGuest()) return api.getStreamUrl(track);
   return (await offlineUrl(track.id)) ?? api.getStreamUrl(track);
 }
 
@@ -254,8 +266,10 @@ export const usePlayer = create<PlayerStore>((set, get) => {
   /** Charge un titre et (re)prépare le suivant pour l'Auto-Mix. */
   const prepareNext = async (): Promise<void> => {
     const { queue, currentIndex, shuffle, repeat, mixPlan } = get();
-    if (queue.length === 0) {
+    // Un extrait s'arrête net : rien ne s'enchaîne avant la proposition de compte.
+    if (queue.length === 0 || isGuest()) {
       await engine.setNext(null, '');
+      set({ pendingIndex: null });
       return;
     }
     const nextIndex = pickNextIndex(queue, currentIndex, shuffle, repeat);
@@ -280,14 +294,36 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     }
   };
 
+  /** Lance un titre ; en cas d'échec, prévient et laisse le bouton lecture réessayer. */
+  const start = async (track: Track): Promise<boolean> => {
+    set({ notice: null });
+    try {
+      await engine.play(track, await resolveStreamUrl(track), 0);
+      return true;
+    } catch (cause) {
+      // Un autre titre a été choisi entre-temps : cet échec ne le concerne pas.
+      if (get().currentTrack?.id !== track.id) return false;
+      console.warn('lecture', cause);
+      get().pause();
+      set({ cued: true, position: 0, notice: t('Lecture impossible. Vérifie ta connexion puis réessaie.') });
+      return false;
+    }
+  };
+
   // Liaison moteur -> store.
   engine.attach({
     onTime: (position, duration) => {
       const state = get();
       if (!state.currentTrack) return;
-      set({ position, duration: duration || state.duration });
+      // L'en-tête d'un extrait annonce parfois la chanson entière.
+      set({ position, duration: isGuest() ? lengthOf(state.currentTrack) : duration || state.duration });
     },
     onEnded: () => {
+      const { currentTrack } = get();
+      if (isGuest() && currentTrack && offerFullTrack(currentTrack)) {
+        get().pause();
+        return;
+      }
       void get().next();
     },
     onSwapped: () => {
@@ -300,7 +336,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
         currentTrack: nextTrack,
         isPlaying: true,
         position: 0,
-        duration: nextTrack.duration,
+        duration: lengthOf(nextTrack),
       });
       setMediaMetadata(nextTrack);
       setMediaPlaybackState('playing');
@@ -393,6 +429,7 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     crossfadeSeconds: initialSettings.crossfadeSeconds,
     mixing: false,
     queueOpen: false,
+    cued: false,
     notice: null,
     pendingIndex: null,
     mixPlan: null,
@@ -420,15 +457,17 @@ export const usePlayer = create<PlayerStore>((set, get) => {
       index = queue.length - 1;
     }
 
-    set({ queue, currentIndex: index, currentTrack: track, duration: track.duration });
-    await engine.play(track, await resolveStreamUrl(track), 0);
+    set({ queue, currentIndex: index, currentTrack: track, duration: lengthOf(track), cued: false });
+    const started = await start(track);
+    if (generation !== playGeneration && !started) return;
     playPending = false;
+    if (!started) return;
     // Lecture remplacée ou pause survenue pendant le chargement : on ne relance pas.
     if (generation !== playGeneration || !wantsPlay) {
       engine.pause();
       return;
     }
-    set({ isPlaying: true, position: 0, duration: track.duration });
+    set({ isPlaying: true, position: 0, duration: lengthOf(track) });
     setMediaMetadata(track);
     setMediaPlaybackState('playing');
     void requestWakeLock();
@@ -437,6 +476,22 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     void fetchMixPlan(queue, set, get);
     void prepareNext();
   },
+
+    cue(track) {
+      get().pause();
+      void engine.setNext(null, '');
+      const { queue } = get();
+      const index = queue.findIndex((item) => item.id === track.id);
+      set({
+        queue: index < 0 ? [track] : queue,
+        currentIndex: Math.max(0, index),
+        currentTrack: track,
+        position: 0,
+        duration: lengthOf(track),
+        pendingIndex: null,
+        cued: true,
+      });
+    },
 
     pause() {
       // Une lecture encore en chargement ne relancera pas le son.
@@ -449,8 +504,12 @@ export const usePlayer = create<PlayerStore>((set, get) => {
     },
 
     async toggle() {
-      const { isPlaying, currentTrack } = get();
+      const { isPlaying, currentTrack, cued } = get();
       if (!currentTrack) return;
+      if (cued) {
+        await get().playTrack(currentTrack);
+        return;
+      }
       // Pendant un chargement, la pause doit gagner aussi.
       if (isPlaying || playPending) {
         get().pause();
@@ -485,9 +544,9 @@ export const usePlayer = create<PlayerStore>((set, get) => {
         return;
       }
       const track = queue[nextIndex];
-      set({ currentIndex: nextIndex, currentTrack: track, duration: track.duration });
-      await engine.play(track, await resolveStreamUrl(track), 0);
-      set({ isPlaying: true, position: 0, duration: track.duration });
+      set({ currentIndex: nextIndex, currentTrack: track, duration: lengthOf(track), cued: false });
+      if (!(await start(track))) return;
+      set({ isPlaying: true, position: 0, duration: lengthOf(track) });
       setMediaMetadata(track);
       setMediaPlaybackState('playing');
       void requestWakeLock();
@@ -506,9 +565,9 @@ export const usePlayer = create<PlayerStore>((set, get) => {
       const previousIndex = currentIndex > 0 ? currentIndex - 1 : queue.length - 1;
       const track = queue[previousIndex];
       if (!track) return;
-      set({ currentIndex: previousIndex, currentTrack: track, duration: track.duration });
-      await engine.play(track, await resolveStreamUrl(track), 0);
-      set({ isPlaying: true, position: 0, duration: track.duration });
+      set({ currentIndex: previousIndex, currentTrack: track, duration: lengthOf(track), cued: false });
+      if (!(await start(track))) return;
+      set({ isPlaying: true, position: 0, duration: lengthOf(track) });
       setMediaMetadata(track);
       setMediaPlaybackState('playing');
       void requestWakeLock();

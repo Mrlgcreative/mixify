@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { api } from '../api/musicApi';
 import { t } from '../i18n';
+import { needAccount } from './guestStore';
 import type { Artist, ArtistProfile, Follower, FollowedArtist } from '../types/music';
 
 interface FollowsStore {
@@ -43,6 +44,7 @@ export const useFollows = create<FollowsStore>((set, get) => ({
       set({ error: t("Impossible de suivre cet artiste"), busyId: null });
       return;
     }
+    if (!needAccount({ kind: 'follow', artist })) return;
     const following = get().following.some((item) => item.id === artistId);
     set({ busyId: artistId, error: null });
     try {

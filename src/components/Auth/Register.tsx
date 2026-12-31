@@ -28,7 +28,7 @@ const KINDS = [
 ];
 
 /** Inscription en deux temps : le compte, puis la personne (ou l'univers de l'artiste). */
-export function Register({ onLogin }: { onLogin: () => void }) {
+export function Register({ onLogin, onClose }: { onLogin: () => void; onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [artist, setArtist] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -116,7 +116,7 @@ export function Register({ onLogin }: { onLogin: () => void }) {
   return (
     <AuthLayout
       art={artist && step === 1 ? 'guitare' : 'arcs'}
-      onBack={() => (step > 0 ? goTo(0) : onLogin())}
+      onBack={() => (step > 0 ? goTo(0) : onClose())}
     >
       <div
         role="img"

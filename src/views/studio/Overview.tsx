@@ -10,7 +10,7 @@ import { intlLocale, t } from '../../i18n';
 import type { ArtistDashboard, ArtistStats } from '../../types/music';
 import { isUpcoming, metricView, PERIOD_DAYS, type Metric, type Period } from '../../utils/artistStudio';
 import { formatDate, formatListening, formatNumber } from '../../utils/format';
-import { copyText } from '../../utils/share';
+import { artistShareUrl, copyText } from '../../utils/share';
 import { coverOf } from '../../utils/track';
 import { trackLabel } from '../../utils/trackLabel';
 
@@ -88,16 +88,18 @@ function Invite({ data }: { data: ArtistDashboard }) {
   const [copied, setCopied] = useState(false);
   const { referral, artist } = data;
   if (!referral?.code) return null;
-  const local = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
-  const origin = local ? 'https://mixify.imasomo.com' : window.location.origin;
-  const link = `${origin}/?ref=${encodeURIComponent(referral.code)}`;
+  const link = artistShareUrl(artist);
   const missing = Math.max(0, referral.required - referral.count);
   return (
     <section className="mt-6 rounded-[14px] bg-elevated p-[18px]">
-      <h2 className="text-xl font-black">{t('Invite tes amis')}</h2>
+      <h2 className="text-xl font-black">{t('Ton lien')}</h2>
+      <a href={link} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all font-bold text-accent-text hover:underline">
+        {link.replace(/^https?:\/\//, '')}
+      </a>
       <p className="mt-2 leading-relaxed text-subtle">
+        {t('Mets-le dans ta bio TikTok, Facebook et WhatsApp : on t’y écoute sans compte.')}{' '}
         {artist.verified
-          ? t('Ton compte est certifié. Continue à faire découvrir Mixify.')
+          ? null
           : missing > 1
             ? t('Encore {n} personnes et ton compte est certifié.', { n: missing })
             : missing === 1

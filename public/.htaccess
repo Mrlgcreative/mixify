@@ -1,10 +1,17 @@
-# `/track/<id>` et son image Open Graph sont servis par track.php (relais Next.js).
+# `/track/<id>`, `/<artiste>` et leur image Open Graph sont servis par track.php (relais Next.js).
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^track/([^/]+)/opengraph-image/?$ track.php?id=$1&og=1 [QSA,L]
   RewriteRule ^track/([^/]+)/?$ track.php?id=$1 [QSA,L]
   # `/privacy` est une route du SPA : Apache sert index.html, le routage est côté client.
   RewriteRule ^privacy/?$ index.html [L]
+  # `/<nom>` : page publique d'un artiste, sauf si un vrai fichier ou dossier porte ce nom.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([a-z0-9]+(?:-[a-z0-9]+)*)/opengraph-image/?$ track.php?artiste=$1&og=1 [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([a-z0-9]+(?:-[a-z0-9]+)*)/?$ track.php?artiste=$1 [L]
 </IfModule>
 
 # Protections du navigateur : pas d'affichage dans la page d'un autre site, et

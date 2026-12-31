@@ -62,6 +62,7 @@ export function ArtistStudio({ tab }: { tab?: string }) {
       )}
       {active === 'tracks' && (
         <StudioTracks
+          artist={data.artist}
           tracks={data.tracks}
           stats={stats.data}
           onPublish={() => open('publish')}

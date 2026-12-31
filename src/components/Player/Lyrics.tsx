@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { useCurrentLine, useLyrics } from '../../hooks/useLyrics';
 import { t } from '../../i18n';
+import { isGuest, useGuest } from '../../store/guestStore';
 import { usePlayer } from '../../store/playerStore';
 import type { Track } from '../../types/music';
 import { Skeleton } from '../common/Skeleton';
@@ -98,6 +99,18 @@ export function LyricsView({ track, className = '' }: { track: Track; className?
         </p>
         <Button kind="light" onClick={retry}>
           {t('Réessayer')}
+        </Button>
+      </div>
+    );
+  }
+  if (lines.length === 0 && !plain && isGuest()) {
+    return (
+      <div className={`flex flex-col items-start justify-center gap-5 ${className}`}>
+        <p className="max-w-sm text-3xl font-black leading-tight text-white/45">
+          {t('Les paroles s’affichent avec un compte gratuit.')}
+        </p>
+        <Button kind="light" onClick={() => useGuest.getState().openAuth('register')}>
+          {t('Créer un compte')}
         </Button>
       </div>
     );

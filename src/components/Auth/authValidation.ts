@@ -2,11 +2,21 @@
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_AGE = 13;
 
-/** Code de parrainage présent dans l'URL (`?ref=slug-artiste`). */
+const REF_KEY = 'mixify.parrain';
+
+/**
+ * Code de parrainage reçu par lien (`?ref=slug-artiste`). Gardé dans l'onglet :
+ * on peut visiter le site avant de créer son compte.
+ */
 export function referralCodeFromUrl(): string | undefined {
   if (typeof window === 'undefined') return undefined;
   const code = new URLSearchParams(window.location.search).get('ref')?.trim();
-  return code || undefined;
+  try {
+    if (code) sessionStorage.setItem(REF_KEY, code);
+    return code || sessionStorage.getItem(REF_KEY) || undefined;
+  } catch {
+    return code || undefined;
+  }
 }
 
 /** Âge révolu à une date AAAA-MM-JJ, ou null si la date est invalide. */

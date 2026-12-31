@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { lyricsRequest } from '../api/musicApi';
 import type { Track } from '../types/music';
 import { lineIndexAt, parseLyrics, type LyricLine } from '../utils/lyricLines';
+import { isGuest } from '../store/guestStore';
 import { usePlayer } from '../store/playerStore';
 import { useAsync } from './useMusicApi';
 
@@ -39,7 +40,8 @@ export function useLyrics(track: Track | null): Lyrics {
   const starting = usePlayer(
     (s) => Boolean(track) && !stored && duration === 0 && s.isPlaying && s.currentTrack?.id === track?.id,
   );
-  const wanted = Boolean(track && !stored && duration > 0);
+  // La recherche de paroles demande un compte.
+  const wanted = Boolean(track && !stored && duration > 0 && !isGuest());
   const { data, loading, error, retry } = useAsync(
     async () => (track && wanted ? lyricsRequest(track.artist.name, track.title, duration) : null),
     [track?.id, wanted, duration],

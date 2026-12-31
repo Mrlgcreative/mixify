@@ -5,6 +5,7 @@ import { downloadTrack, listDownloads, onDownloadsChange, removeDownload } from 
 import { useConfirm } from '../components/common/ConfirmDialog';
 import { useToast } from '../components/common/Toast';
 import { t } from '../i18n';
+import { needAccount } from './guestStore';
 import type { Track } from '../types/music';
 import { trackLabel } from '../utils/trackLabel';
 
@@ -36,6 +37,7 @@ export function useToggleDownload(): (track: Track) => Promise<void> {
   const ask = useConfirm();
   const toast = useToast();
   return async (track) => {
+    if (!needAccount({ kind: 'account' })) return;
     const { title } = trackLabel(track);
     const saved = useDownloads.getState().ids.has(track.id);
     if (saved) {

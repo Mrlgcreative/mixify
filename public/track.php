@@ -1,12 +1,17 @@
 <?php
 /**
- * Relais de la page publique de partage du backend Next.js.
- * Sert `/track/<id>` (HTML + carte Open Graph) et son image sur le domaine de l'app.
+ * Relais des pages publiques du backend Next.js : `/track/<id>` (un titre) et
+ * `/<nom>` (un artiste), avec leur carte Open Graph, sur le domaine de l'app.
  */
 const BACKEND = 'https://mixifybackend.vercel.app';
 
 $id = $_GET['id'] ?? '';
-if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id)) {
+$slug = $_GET['artiste'] ?? '';
+if (is_string($slug) && strlen($slug) <= 120 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug)) {
+    $page = '/artiste/' . $slug;
+} elseif (is_string($id) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $id)) {
+    $page = '/track/' . $id;
+} else {
     http_response_code(404);
     exit;
 }
@@ -25,12 +30,11 @@ function fetch_share(string $url, bool $asImage = false): array
     $body = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    curl_close($ch);
 
     return [$status, $type, $body === false ? null : $body];
 }
 
-[$status, $type, $body] = fetch_share(BACKEND . '/track/' . $id . (isset($_GET['og']) ? '/opengraph-image' : ''));
+[$status, $type, $body] = fetch_share(BACKEND . $page . (isset($_GET['og']) ? '/opengraph-image' : ''));
 
 if (isset($_GET['og'])) {
     if ($status !== 200 || $body === null) {

@@ -21,7 +21,7 @@ import { useShare } from '../../store/shareStore';
 import type { Track } from '../../types/music';
 import { formatTime } from '../../utils/format';
 import { chorusStart, clipLines, defaultClipStart } from '../../utils/lyricLines';
-import { copyText, trackShareMessage, trackShareUrl, whatsAppShareLink } from '../../utils/share';
+import { copyText, saveFile, trackShareMessage, trackShareUrl, whatsAppShareLink } from '../../utils/share';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -189,19 +189,10 @@ function Sheet({ track }: { track: Track }) {
     }
   };
 
-  const save = (file: File) => {
-    const href = URL.createObjectURL(file);
-    const anchor = document.createElement('a');
-    anchor.href = href;
-    anchor.download = file.name;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(href), 10_000);
-  };
-
   const download = async () => {
     const file = await prepare();
     if (!file || !alive.current) return;
-    save(file);
+    saveFile(file);
     toast.success(format === 'video' ? t('Vidéo téléchargée') : t('Image téléchargée'));
   };
 
@@ -209,7 +200,7 @@ function Sheet({ track }: { track: Track }) {
     const file = await prepare();
     if (!file || !alive.current) return;
     if (!navigator.canShare?.({ files: [file] })) {
-      save(file);
+      saveFile(file);
       toast.success(t('Fichier téléchargé : ajoute-le dans {app}.', { app: t(name) }));
       return;
     }

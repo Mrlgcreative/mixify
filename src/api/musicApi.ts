@@ -1,6 +1,7 @@
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 
+import { referralCodeFromUrl } from '../components/Auth/authValidation';
 import type { AuthUser, Role } from '../types/auth';
 import { codeChallenge, parseMobileAuthUrl, randomVerifier } from '../utils/pkce';
 import { t } from '../i18n';
@@ -74,7 +75,7 @@ export function googleLoginUrl(role?: Role): string {
   const query = new URLSearchParams();
   if (role === 'artiste') query.set('role', 'artiste');
   // Parrainage : le code voyage dans le state OAuth, jamais dans le jeton.
-  const ref = new URLSearchParams(window.location.search).get('ref');
+  const ref = referralCodeFromUrl();
   if (ref) query.set('ref', ref);
   // Un lien #token=… forgé n'a pas ce nonce : il ne peut pas installer de session.
   const nonce = randomNonce();
@@ -831,6 +832,8 @@ class MixifyApi implements MusicApi {
   }
 
   async getStreamUrl(track: Track): Promise<string> {
+    // Sans compte, le serveur ne donne que les 30 premières secondes.
+    if (!getToken()) return `${BASE_URL}/api/tracks/${encodeURIComponent(track.id)}/preview`;
     if (track.streamUrl && !streamLinkExpired(track.streamUrl)) return track.streamUrl;
     const { track: raw } = await request<{ track: ApiTrack }>(
       `/api/tracks/${encodeURIComponent(track.id)}`,

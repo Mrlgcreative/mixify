@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Loader2, Music2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Image as ImageIcon, Loader2, Music2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 
 import { api } from '../../api/musicApi';
 import { useConfirm } from '../../components/common/ConfirmDialog';
 import { Cover } from '../../components/common/Cover';
 import { ImageUpload } from '../../components/common/ImageUpload';
+import { usePosterSheet } from '../../components/Share/PosterSheet';
 import { useToast } from '../../components/common/Toast';
 import {
   Button,
@@ -19,7 +20,7 @@ import {
 } from '../../components/ui/ui';
 import { t } from '../../i18n';
 import { usePlayer } from '../../store/playerStore';
-import type { ArtistStats, Track } from '../../types/music';
+import type { ArtistProfile, ArtistStats, Track } from '../../types/music';
 import { isUpcoming } from '../../utils/artistStudio';
 import { countTracks, formatDate, formatNumber, timeAgo } from '../../utils/format';
 import { coverOf } from '../../utils/track';
@@ -31,11 +32,13 @@ const failure = (error: unknown, fallback: string) =>
 
 /** Catalogue de l'artiste, avec les chiffres de chaque titre. */
 export function StudioTracks({
+  artist,
   tracks,
   stats,
   onPublish,
   onChanged,
 }: {
+  artist: ArtistProfile;
   tracks: Track[];
   stats: ArtistStats | null;
   onPublish: () => void;
@@ -121,7 +124,7 @@ export function StudioTracks({
             <span className="hidden w-[84px] c-2xl:block">{t('Auditeurs')}</span>
             <span className="hidden w-[72px] c-2xl:block">{t('Favoris')}</span>
             <span className="w-[124px]">{t('Dernière écoute')}</span>
-            <span className="w-20" />
+            <span className="w-[120px]" />
           </div>
           <ul className="-mx-2 mt-2 md:mx-0">
             {rows.map(({ track, label, figures }) => {
@@ -170,7 +173,13 @@ export function StudioTracks({
                   <span className="pointer-events-none hidden w-[124px] truncate text-sm text-muted c-lg:block">
                     {figures?.lastPlayedAt ? timeAgo(figures.lastPlayedAt) : '–'}
                   </span>
-                  <span className="relative flex w-20 shrink-0 justify-end">
+                  <span className="relative flex w-[120px] shrink-0 justify-end">
+                    <IconButton
+                      icon={ImageIcon}
+                      size={18}
+                      label={t('Affiche de {title}', { title: label.title })}
+                      onClick={() => usePosterSheet.setState({ shown: { track, artist } })}
+                    />
                     <IconButton
                       icon={Pencil}
                       size={18}

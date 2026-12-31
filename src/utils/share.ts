@@ -1,4 +1,4 @@
-import type { Track } from '../types/music';
+import type { ArtistProfile, Track } from '../types/music';
 import { trackLabel } from './trackLabel';
 
 /**
@@ -14,6 +14,27 @@ export function whatsAppShareLink(track: Track): string {
 /** Lien public du morceau (page de partage web). */
 export function trackShareUrl(track: Track): string {
   return `${window.location.origin}/track/${track.id}`;
+}
+
+/** Adresse du site à diffuser, même depuis une version de travail. */
+function publicOrigin(): string {
+  const { hostname, origin } = window.location;
+  return /^(localhost|127\.0\.0\.1)$/i.test(hostname) ? 'https://mixify.imasomo.com' : origin;
+}
+
+/** Page publique de l'artiste ; une inscription qui en vient compte pour lui. */
+export function artistShareUrl({ slug }: Pick<ArtistProfile, 'slug'>): string {
+  return slug ? `${publicOrigin()}/${slug}` : publicOrigin();
+}
+
+/** Enregistre un fichier fabriqué dans le navigateur. */
+export function saveFile(file: File): void {
+  const href = URL.createObjectURL(file);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = file.name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
 /** Texte de partage commun aux applications : titre, artiste, lien. */

@@ -105,13 +105,14 @@ export function TrackShareView({ id }: { id: string }) {
     }
   };
   const open = () => window.location.assign('/');
+  const listen = () => window.location.assign(`/?ecouter=${encodeURIComponent(id)}`);
 
   return (
     <main className="tint-stage on-dark flex min-h-dvh flex-col" style={tintStyle(palette)}>
       <header className="flex items-center justify-between px-5 pt-6 md:px-14 md:pt-9">
         <Logo height={42} />
         <Button kind="outline" onClick={open} className="!border-white/40">
-          {t('Se connecter')}
+          {t('Ouvrir Mixify')}
         </Button>
       </header>
       {!track ? (
@@ -150,7 +151,7 @@ export function TrackShareView({ id }: { id: string }) {
               )}
             </div>
             <div className="mt-9 flex flex-wrap gap-3 lg:mt-11">
-              <Button size="lg" onClick={open} className={LIGHT}>
+              <Button size="lg" onClick={listen} className={LIGHT}>
                 {t('Écouter sur Mixify')}
               </Button>
               <Button size="lg" kind="outline" icon={Share2} onClick={() => void share()} className="!border-white/40">

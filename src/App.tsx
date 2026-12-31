@@ -3,13 +3,15 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Loader2 } from 'lucide-react';
 
-import { completeMobileLogin, setToken } from './api/musicApi';
+import { api, completeMobileLogin, getTrackById, setToken } from './api/musicApi';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import { VerificationGate } from './components/Auth/VerificationGate';
+import { referralCodeFromUrl } from './components/Auth/authValidation';
 import { AddToPlaylist } from './components/common/AddToPlaylist';
+import { AccountGate } from './components/Guest/AccountGate';
 import { MobileNav } from './components/MobileNav/MobileNav';
-import { Onboarding } from './components/Onboarding/Onboarding';
 import { Player } from './components/Player/Player';
+import { PosterSheet } from './components/Share/PosterSheet';
 import { ShareSheet } from './components/Share/ShareSheet';
 import { LeftPanel } from './components/Shell/LeftPanel';
 import { RightPanel } from './components/Shell/RightPanel';
@@ -18,9 +20,10 @@ import { useLocale, t } from './i18n';
 import { useAuthStore } from './store/authStore';
 import { useDownloadsSync } from './store/downloadStore';
 import { useFollows } from './store/followsStore';
+import { needAccount, takeWish, useGuest, type Wish } from './store/guestStore';
 import { useLibraryStore } from './store/libraryStore';
 import { usePlayer } from './store/playerStore';
-import { useRouter, type Route } from './store/routerStore';
+import { isPrivate, useRouter, type Route } from './store/routerStore';
 import type { ViewName } from './types/music';
 import { Admin } from './views/Admin';
 import { AlbumDetail } from './views/AlbumDetail';
@@ -53,6 +56,35 @@ function sharedTrackIdFromPath(): string | null {
     return decodeURIComponent(match[1]);
   } catch {
     return match[1];
+  }
+}
+
+/**
+ * Arrivée par un lien public : `?ecouter=<id>` prépare une chanson,
+ * `?artiste=<id>&suivre=1` propose de suivre l'artiste.
+ */
+async function openArrival(params: URLSearchParams): Promise<void> {
+  const trackId = params.get('ecouter');
+  if (trackId) {
+    // Un navigateur ne laisse pas une page se lancer seule : la chanson attend.
+    const track = await getTrackById(trackId);
+    if (!usePlayer.getState().currentTrack) usePlayer.getState().cue(track);
+  }
+  const artistId = params.get('artiste');
+  if (artistId && params.has('suivre') && !useAuthStore.getState().user) {
+    needAccount({ kind: 'follow', artist: await api.getArtist(artistId) });
+  }
+}
+
+/** Le compte vient d'être ouvert : on termine ce que la personne voulait faire. */
+async function fulfil(wish: Wish): Promise<void> {
+  if (wish.kind === 'listen') await usePlayer.getState().playTrack(wish.track);
+  if (wish.kind === 'like' && !useLibraryStore.getState().favorites[wish.trackId]) {
+    await useLibraryStore.getState().toggleFavorite(wish.trackId);
+  }
+  if (wish.kind === 'follow') {
+    const { following, toggle } = useFollows.getState();
+    if (!following.some((artist) => artist.id === wish.artist.id)) await toggle(wish.artist);
   }
 }
 
@@ -170,19 +202,15 @@ function Shell() {
       <Player />
       <AddToPlaylist />
       <ShareSheet />
+      <PosterSheet />
+      <AccountGate />
     </div>
   );
 }
 
 export default function App() {
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [onboarded, setOnboarded] = useState(() => {
-    try {
-      return localStorage.getItem('mixify.onboarded') === '1';
-    } catch {
-      return true; // stockage indisponible : on ne bloque pas l'accès aux pages de compte
-    }
-  });
+  const auth = useGuest((s) => s.auth);
+  const route = useRouter((s) => s.route);
   const user = useAuthStore((s) => s.user);
   const authReady = useAuthStore((s) => s.ready);
   const initAuth = useAuthStore((s) => s.init);
@@ -228,30 +256,42 @@ export default function App() {
     void initAuth();
   }, [initAuth]);
 
-  // Charge les favoris et abonnements du compte.
+  // Favoris et abonnements du compte, puis le geste qui a mené à l'inscription.
+  const confirmed = Boolean(user) && user?.email_verified !== false;
+  const accountId = confirmed ? user?.id : undefined;
   useEffect(() => {
-    if (user) {
-      void loadFavorites();
-      void loadFollows();
-    } else {
+    if (!accountId) {
       resetFollows();
+      useLibraryStore.setState({ favorites: {} });
+      return;
     }
-  }, [user, loadFavorites, loadFollows, resetFollows]);
+    useGuest.setState({ wish: null, auth: null });
+    void Promise.all([loadFavorites(), loadFollows()]).then(() => {
+      const wish = takeWish();
+      return wish ? fulfil(wish) : undefined;
+    }).catch(() => undefined);
+  }, [accountId, loadFavorites, loadFollows, resetFollows]);
 
-  // Après une connexion, la prochaine déconnexion repart de l'écran de connexion.
+  // Compte ouvert ou fermé : le titre en cours repart en entier, ou en extrait.
+  const previousAccount = useRef<string>();
   useEffect(() => {
-    if (user) setAuthMode('login');
-  }, [user]);
+    if (!authReady) return;
+    const { currentTrack, cue } = usePlayer.getState();
+    if (previousAccount.current !== accountId && currentTrack) cue(currentTrack);
+    previousAccount.current = accountId;
+  }, [authReady, accountId]);
 
-  const finishOnboarding = (next: 'login' | 'register') => {
-    try {
-      localStorage.setItem('mixify.onboarded', '1');
-    } catch {
-      /* stockage indisponible : l'onboarding reviendra au prochain chargement */
-    }
-    setAuthMode(next);
-    setOnboarded(true);
-  };
+  // Paramètres d'arrivée, lus une fois la session connue.
+  const arrival = useRef(new URLSearchParams(window.location.search));
+  useEffect(() => {
+    referralCodeFromUrl();
+  }, []);
+  useEffect(() => {
+    if (!authReady) return;
+    const params = arrival.current;
+    arrival.current = new URLSearchParams();
+    void openArrival(params).catch(() => undefined);
+  }, [authReady]);
 
   // Lien de partage public : la carte du morceau s'affiche sans compte.
   const sharedTrackId = sharedTrackIdFromPath();
@@ -269,11 +309,21 @@ export default function App() {
   }
 
   if (!user) {
-    return onboarded ? (
-      <AuthScreen key={authMode} initialMode={authMode} />
-    ) : (
-      <Onboarding onFinish={finishOnboarding} />
-    );
+    // Adresse d'une playlist ouverte sans compte : elle a besoin de la connexion.
+    const locked = isPrivate(route.view);
+    if (auth || locked) {
+      return (
+        <AuthScreen
+          key={auth ?? 'login'}
+          initialMode={auth ?? 'login'}
+          onClose={() => {
+            useGuest.getState().closeAuth();
+            if (locked) useRouter.getState().replace({ view: 'home' });
+          }}
+        />
+      );
+    }
+    return <Shell key="visiteur" />;
   }
 
   // Adresse non vérifiée : aucun accès à l'app avant confirmation du lien email.

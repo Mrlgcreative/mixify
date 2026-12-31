@@ -16,7 +16,7 @@ const FPS = 30;
 const PAPER = '#F5F1E8';
 const GOLD = '#F3C24B';
 const SOFT = 'rgba(245, 241, 232, 0.78)';
-const SANS = "'Mixify Nocturne', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+export const SANS = "'Mixify Nocturne', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 /** Charge les fontes de la carte : le canvas ne les demande pas lui-même. */
 export async function loadShareFonts(): Promise<void> {
@@ -106,7 +106,7 @@ function roundRect(
 }
 
 /** Le « m » seul, centré dans un carré. */
-function drawMark(
+export function drawMark(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -140,7 +140,7 @@ function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, height: n
   ctx.restore();
 }
 
-function drawCover(
+export function drawCover(
   ctx: CanvasRenderingContext2D,
   cover: CoverImage | null,
   x: number,

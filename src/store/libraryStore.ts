@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { api } from '../api/musicApi';
+import { needAccount } from './guestStore';
 
 interface LibraryStore {
   /** `track_id` -> identifiant du favori (absent = non liké). */
@@ -30,6 +31,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   },
 
   toggleFavorite: async (trackId) => {
+    if (!needAccount({ kind: 'like', trackId })) return;
     const favoriteId = get().favorites[trackId];
 
     if (favoriteId) {

@@ -11,6 +11,7 @@ import {
 
 import { t } from '../../i18n';
 import { useDownloads, useToggleDownload } from '../../store/downloadStore';
+import { needAccount } from '../../store/guestStore';
 import { usePlayer } from '../../store/playerStore';
 import { useRouter } from '../../store/routerStore';
 import { useShare } from '../../store/shareStore';
@@ -51,7 +52,9 @@ export function TrackMenu({
     {
       label: t('Ajouter à une playlist'),
       icon: ListPlus,
-      onSelect: () => usePlaylistPicker.setState({ track }),
+      onSelect: () => {
+        if (needAccount({ kind: 'account' })) usePlaylistPicker.setState({ track });
+      },
     },
     { label: t('Partager'), icon: Share2, onSelect: () => useShare.getState().open(track) },
     {

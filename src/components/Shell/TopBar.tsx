@@ -2,20 +2,32 @@ import { Home, LogOut, Mic2, Settings, ShieldCheck, UserRound } from 'lucide-rea
 
 import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
+import { useGuest } from '../../store/guestStore';
 import { useRouter } from '../../store/routerStore';
 import { canPublish, isAdmin } from '../../utils/roles';
 import { Logo } from '../Logo/Logo';
 import { NotificationBell } from '../Notifications/NotificationBell';
 import { Cover } from '../common/Cover';
 import { Menu, type MenuItem } from '../ui/Menu';
-import { SearchField } from '../ui/ui';
+import { Button, SearchField } from '../ui/ui';
 
 /** Photo du compte et son menu. */
 export function AccountMenu({ size = 38 }: { size?: number }) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const go = useRouter((s) => s.go);
-  if (!user) return null;
+  if (!user) {
+    return (
+      <Button
+        kind={size < 38 ? 'light' : 'gold'}
+        size="sm"
+        onClick={() => useGuest.getState().openAuth('login')}
+        className="shrink-0"
+      >
+        {t('Se connecter')}
+      </Button>
+    );
+  }
 
   const items: MenuItem[] = [
     { label: t('Profil'), icon: UserRound, onSelect: () => go('profile') },
