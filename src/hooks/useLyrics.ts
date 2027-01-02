@@ -1,8 +1,10 @@
 import { useEffect, useMemo } from 'react';
 
-import { lyricsRequest } from '../api/musicApi';
+import { lyricsRequest, lyricsTranslationRequest } from '../api/musicApi';
+import { readingLanguage } from '../i18n';
 import type { Track } from '../types/music';
 import { lineIndexAt, parseLyrics, type LyricLine } from '../utils/lyricLines';
+import { isMostlyIn, lineKey } from '../utils/lyricsLanguage';
 import { isGuest } from '../store/guestStore';
 import { usePlayer } from '../store/playerStore';
 import { rememberSingable } from '../utils/singable';
@@ -65,6 +67,41 @@ export function useLyrics(track: Track | null, known = 0): Lyrics {
     failed: wanted && !loading && error !== null,
     retry,
   };
+}
+
+export interface Translation {
+  language: string;
+  /** Faux sans paroles, ou quand elles sont déjà dans la langue de l'appareil. */
+  offered: boolean;
+  /** Traduction par phrase d'origine ; null tant qu'elle n'est pas là. */
+  lines: Map<string, string> | null;
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
+}
+
+/** Traduction des paroles affichées ; demandée au serveur seulement si `wanted`. */
+export function useTranslation(track: Track, lyrics: Lyrics, wanted: boolean): Translation {
+  const language = readingLanguage();
+  const duration = Math.round(useTrackDuration(track));
+  const { lines: synced, plain } = lyrics;
+  const offered = useMemo(() => {
+    const text = synced.length > 0 ? synced.map((line) => line.text).join('\n') : plain;
+    // La traduction demande un compte, même pour les paroles écrites par l'artiste.
+    return !isGuest() && text.trim().length > 0 && !isMostlyIn(text, language);
+  }, [synced, plain, language]);
+  const enabled = wanted && offered;
+  const { data, loading, error, retry } = useAsync(
+    async () => (enabled ? lyricsTranslationRequest(track, duration, language) : null),
+    [track.id, enabled, duration, language],
+  );
+  // Pendant le chargement, `data` appartient encore à la chanson d'avant.
+  const found = enabled && !loading ? data : null;
+  const lines = useMemo(
+    () => (found ? new Map(found.lines.map(([line, text]) => [lineKey(line), text])) : null),
+    [found],
+  );
+  return { language, offered, lines, loading: enabled && loading, error: enabled ? error : null, retry };
 }
 
 /** Ligne chantée en ce moment ; ne re-rend que lorsqu'elle change. */

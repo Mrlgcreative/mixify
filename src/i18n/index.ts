@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { shortLanguage } from '../utils/lyricsLanguage';
 import { en } from './en';
 
 /**
@@ -62,6 +63,24 @@ export function getLocale(): Locale {
 /** Balise Intl (`fr-FR` / `en-US`) pour les dates, nombres et durées. */
 export function intlLocale(): string {
   return INTL[current];
+}
+
+/**
+ * Langue où traduire les paroles : celle choisie dans les réglages, sinon celle
+ * de l'appareil, même si l'interface n'existe pas dans cette langue.
+ */
+export function readingLanguage(): string {
+  if (mode !== 'system' || typeof navigator === 'undefined') return current;
+  return shortLanguage(navigator.language);
+}
+
+/** Nom d'une langue écrit dans celle de l'interface (« anglais », « English »). */
+export function languageLabel(code: string): string {
+  try {
+    return new Intl.DisplayNames([intlLocale()], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 /** Résout la langue (mode + téléphone) et l'applique au document. */

@@ -1484,6 +1484,41 @@ export function lyricsRequest(
   return search;
 }
 
+export interface LyricsTranslation {
+  lang: string;
+  /** Phrase d'origine et sa traduction ; les phrases déjà comprises sont omises. */
+  lines: [string, string][];
+}
+
+const translationCache = new Map<string, Promise<LyricsTranslation>>();
+
+/** Paroles traduites par le serveur dans la langue demandée (code court). */
+export function lyricsTranslationRequest(
+  track: Track,
+  duration: number,
+  lang: string,
+): Promise<LyricsTranslation> {
+  const query = new URLSearchParams({
+    track: track.id,
+    artist: track.artist.name,
+    title: track.title,
+    duration: String(duration),
+    lang,
+  }).toString();
+  const known = translationCache.get(query);
+  if (known) return known;
+
+  const search = request<LyricsTranslation>(`/api/lyrics/translation?${query}`).catch((error: unknown) => {
+    // Une panne n'est pas retenue : la prochaine demande repart au serveur.
+    translationCache.delete(query);
+    throw error;
+  });
+  translationCache.set(query, search);
+  const oldest = translationCache.keys().next().value;
+  if (translationCache.size > LYRICS_CACHE_SIZE && oldest !== undefined) translationCache.delete(oldest);
+  return search;
+}
+
 /** Détail d'un morceau par id (reprise de lecture depuis l'autre appareil). */
 export async function getTrackById(id: string): Promise<Track> {
   const { track: raw } = await request<{ track: ApiTrack }>(
