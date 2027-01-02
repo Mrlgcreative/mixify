@@ -294,7 +294,8 @@ export type ViewName =
   | 'mix'
   | 'artist'
   | 'profile'
-  | 'admin';
+  | 'admin'
+  | 'developer';
 
 /** État du lecteur — miroir du store Zustand. */
 export interface PlayerState {

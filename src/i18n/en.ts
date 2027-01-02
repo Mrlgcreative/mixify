@@ -1,5 +1,6 @@
 import { authEn } from './en/auth';
 import { chromeEn } from './en/chrome';
+import { developerEn } from './en/developer';
 import { homeEn } from './en/home';
 import { profileEn } from './en/profile';
 import { storiesEn } from './en/stories';
@@ -11,6 +12,7 @@ import { studioEn } from './en/studio';
  */
 export const en: Record<string, string> = {
   ...chromeEn,
+  ...developerEn,
   ...homeEn,
   ...authEn,
   ...profileEn,

@@ -1,10 +1,10 @@
-import { Home, LogOut, Mic2, Settings, ShieldCheck, UserRound } from 'lucide-react';
+import { Code2, Home, LogOut, Mic2, Settings, ShieldCheck, UserRound } from 'lucide-react';
 
 import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 import { useGuest } from '../../store/guestStore';
 import { useRouter } from '../../store/routerStore';
-import { canPublish, isAdmin } from '../../utils/roles';
+import { canPublish, isAdmin, isDeveloper } from '../../utils/roles';
 import { Logo } from '../Logo/Logo';
 import { NotificationBell } from '../Notifications/NotificationBell';
 import { Cover } from '../common/Cover';
@@ -39,6 +39,9 @@ export function AccountMenu({ size = 38 }: { size?: number }) {
   ];
   if (canPublish(user)) {
     items.push({ label: t('Espace artiste'), icon: Mic2, onSelect: () => go('artist') });
+  }
+  if (isDeveloper(user)) {
+    items.push({ label: t('Espace développeur'), icon: Code2, onSelect: () => go('developer') });
   }
   if (isAdmin(user)) {
     items.push({ label: t('Administration'), icon: ShieldCheck, onSelect: () => go('admin') });

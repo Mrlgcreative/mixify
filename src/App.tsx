@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Loader2 } from 'lucide-react';
@@ -8,6 +8,7 @@ import { AuthScreen } from './components/Auth/AuthScreen';
 import { VerificationGate } from './components/Auth/VerificationGate';
 import { referralCodeFromUrl } from './components/Auth/authValidation';
 import { AddToPlaylist } from './components/common/AddToPlaylist';
+import { ErrorState } from './components/common/ErrorState';
 import { AccountGate } from './components/Guest/AccountGate';
 import { MobileNav } from './components/MobileNav/MobileNav';
 import { Player } from './components/Player/Player';
@@ -18,6 +19,7 @@ import { RightPanel } from './components/Shell/RightPanel';
 import { TopBar } from './components/Shell/TopBar';
 import { useLocale, t } from './i18n';
 import { useAuthStore } from './store/authStore';
+import { useConsent } from './store/consentStore';
 import { useDownloadsSync } from './store/downloadStore';
 import { useFollows } from './store/followsStore';
 import { needAccount, takeWish, useGuest, type Wish } from './store/guestStore';
@@ -26,9 +28,11 @@ import { usePlayer } from './store/playerStore';
 import { isPrivate, useRouter, type Route } from './store/routerStore';
 import type { ViewName } from './types/music';
 import { Admin } from './views/Admin';
+import { Loading } from './views/admin/shared';
 import { AlbumDetail } from './views/AlbumDetail';
 import { ArtistDetail } from './views/ArtistDetail';
 import { ArtistStudio } from './views/ArtistStudio';
+import { Authorize } from './views/Authorize';
 import { ChartsView } from './views/Charts';
 import { Home } from './views/Home';
 import { LibraryView } from './views/Library';
@@ -41,6 +45,22 @@ import { SearchView } from './views/Search';
 import { StationView } from './views/Station';
 import { StoryNew } from './views/StoryNew';
 import { TrackShareView } from './views/TrackShare';
+
+// Chargé à la demande : la documentation ne pèse pas sur l'accueil.
+const Developer = lazy(() =>
+  import('./views/Developer').then(
+    (module) => ({ default: module.Developer }),
+    // Hors connexion, ou site republié depuis l'ouverture de la page.
+    () => ({
+      default: () => (
+        <ErrorState
+          error={t('Cette page n’a pas pu s’ouvrir. Vérifie ta connexion puis recharge.')}
+          onRetry={() => window.location.reload()}
+        />
+      ),
+    }),
+  ),
+);
 
 /** Écrans larges : ils prennent la place du panneau « En lecture ». */
 const WIDE: ViewName[] = ['profile', 'artist', 'story-new'];
@@ -132,6 +152,7 @@ function Screen({
     case 'profile':
       return <Profile tab={route.tab} />;
     case 'admin':
+    case 'developer':
       return null; // Pleine page, rendue à part.
   }
 }
@@ -167,6 +188,10 @@ function Shell() {
     <div className="flex h-full flex-col overflow-hidden bg-bg pt-[env(safe-area-inset-top)] text-text">
       {route.view === 'admin' ? (
         <Admin tab={route.tab} />
+      ) : route.view === 'developer' ? (
+        <Suspense fallback={<Loading />}>
+          <Developer tab={route.tab} id={route.id} />
+        </Suspense>
       ) : (
         <>
           <TopBar query={query} onQueryChange={changeQuery} onOpenQuery={openQuery} />
@@ -214,6 +239,7 @@ export default function App() {
   const user = useAuthStore((s) => s.user);
   const authReady = useAuthStore((s) => s.ready);
   const initAuth = useAuthStore((s) => s.init);
+  const consent = useConsent((s) => s.consent);
   const loadFavorites = useLibraryStore((s) => s.loadFavorites);
   const loadFollows = useFollows((s) => s.load);
   const resetFollows = useFollows((s) => s.reset);
@@ -311,13 +337,14 @@ export default function App() {
   if (!user) {
     // Adresse d'une playlist ouverte sans compte : elle a besoin de la connexion.
     const locked = isPrivate(route.view);
-    if (auth || locked) {
+    if (auth || locked || consent) {
       return (
         <AuthScreen
           key={auth ?? 'login'}
           initialMode={auth ?? 'login'}
           onClose={() => {
             useGuest.getState().closeAuth();
+            useConsent.getState().clear();
             if (locked) useRouter.getState().replace({ view: 'home' });
           }}
         />
@@ -328,6 +355,9 @@ export default function App() {
 
   // Adresse non vérifiée : aucun accès à l'app avant confirmation du lien email.
   if (user.email_verified !== true) return <VerificationGate />;
+
+  // Une application demande l'accès à ce compte : rien d'autre avant la réponse.
+  if (consent) return <Authorize consent={consent} />;
 
   // La clé remonte les vues au changement de compte : ses données sont rechargées.
   return <Shell key={user.id} />;

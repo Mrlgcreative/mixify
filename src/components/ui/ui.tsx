@@ -465,17 +465,20 @@ export function Modal({
   children,
   header,
   width = 480,
+  locked = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Ni Échap ni clic dehors : le contenu serait perdu. */
+  locked?: boolean;
   /** Contenu à droite du titre. */
   header?: ReactNode;
   width?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = locked ? () => undefined : onClose;
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -505,7 +508,7 @@ export function Modal({
       className="fixed inset-0 z-[90] flex items-end justify-center bg-[#0a0a0bb8] sm:items-center sm:p-4"
       onClick={(event) => {
         event.stopPropagation();
-        onClose();
+        if (!locked) onClose();
       }}
     >
       <div
