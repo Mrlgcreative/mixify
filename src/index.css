@@ -98,7 +98,7 @@ body {
 @layer utilities {
   /*
    * Couleur de la pochette, posée par `tintStyle()` : soutenue en sombre,
-   * claire en mode clair pour garder un texte lisible.
+   * absente en mode clair.
    */
   .tint-top {
     background: linear-gradient(var(--tint-base), rgb(var(--ground)));
@@ -124,6 +124,14 @@ body {
     color: rgb(var(--text));
   }
 
+  /* Panneau doré de l'espace développeur : encre sur or, dans les deux thèmes. */
+  .on-gold {
+    --text: var(--primary-contrast);
+    --subtle: 75 71 63;
+    --logo-dancer: var(--primary-contrast);
+    color: rgb(var(--text));
+  }
+
   .tint-flat {
     background: var(--tint-base);
   }
@@ -133,8 +141,28 @@ body {
     background: color-mix(in srgb, var(--tint-base) 72%, var(--tint-mid));
   }
 
+  /* Mode clair : la page reste blanche, sans teinte en haut. */
   html[data-theme='light'] .tint-top {
-    background: linear-gradient(var(--tint-light), rgb(var(--ground)));
+    background: none;
+  }
+
+  /* Blanc sur blanc : un filet gris sépare les panneaux. */
+  html[data-theme='light'] .bg-panel:not(.border),
+  html[data-theme='light'] .md\:bg-panel {
+    box-shadow: 0 0 0 1px rgb(var(--line));
+  }
+
+  /* Bouton allumé (aléatoire, répéter, file) : or en sombre, pastille grise en clair. */
+  .toggle-on {
+    color: rgb(var(--accent-text));
+  }
+
+  html[data-theme='light'] .toggle-on {
+    background: rgb(var(--elevated));
+  }
+
+  html[data-theme='light'] .on-dark .toggle-on {
+    background: none;
   }
 
   html[data-theme='light'] .tint-flat {

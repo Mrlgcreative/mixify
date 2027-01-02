@@ -76,8 +76,8 @@ export function paletteFromPixels(pixels: ArrayLike<number>): CoverPalette {
 }
 
 export const NEUTRAL_PALETTE: CoverPalette = {
-  base: '#4A4640',
-  mid: '#2B2925',
-  deep: '#121110',
-  light: '#B8B2A6',
+  base: '#3F3F46',
+  mid: '#27272A',
+  deep: '#111113',
+  light: '#D4D4D8',
 };

@@ -141,7 +141,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${
-        active ? 'text-accent-text' : 'text-current opacity-75 hover:opacity-100'
+        active ? 'toggle-on' : 'text-current opacity-75 hover:opacity-100'
       } ${className}`}
       {...rest}
     >

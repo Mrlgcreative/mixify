@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Loader2 } from 'lucide-react';
@@ -8,7 +8,6 @@ import { AuthScreen } from './components/Auth/AuthScreen';
 import { VerificationGate } from './components/Auth/VerificationGate';
 import { referralCodeFromUrl } from './components/Auth/authValidation';
 import { AddToPlaylist } from './components/common/AddToPlaylist';
-import { ErrorState } from './components/common/ErrorState';
 import { AccountGate } from './components/Guest/AccountGate';
 import { MobileNav } from './components/MobileNav/MobileNav';
 import { Player } from './components/Player/Player';
@@ -28,7 +27,6 @@ import { usePlayer } from './store/playerStore';
 import { isPrivate, useRouter, type Route } from './store/routerStore';
 import type { ViewName } from './types/music';
 import { Admin } from './views/Admin';
-import { Loading } from './views/admin/shared';
 import { AlbumDetail } from './views/AlbumDetail';
 import { ArtistDetail } from './views/ArtistDetail';
 import { ArtistStudio } from './views/ArtistStudio';
@@ -45,22 +43,6 @@ import { SearchView } from './views/Search';
 import { StationView } from './views/Station';
 import { StoryNew } from './views/StoryNew';
 import { TrackShareView } from './views/TrackShare';
-
-// Chargé à la demande : la documentation ne pèse pas sur l'accueil.
-const Developer = lazy(() =>
-  import('./views/Developer').then(
-    (module) => ({ default: module.Developer }),
-    // Hors connexion, ou site republié depuis l'ouverture de la page.
-    () => ({
-      default: () => (
-        <ErrorState
-          error={t('Cette page n’a pas pu s’ouvrir. Vérifie ta connexion puis recharge.')}
-          onRetry={() => window.location.reload()}
-        />
-      ),
-    }),
-  ),
-);
 
 /** Écrans larges : ils prennent la place du panneau « En lecture ». */
 const WIDE: ViewName[] = ['profile', 'artist', 'story-new'];
@@ -152,7 +134,6 @@ function Screen({
     case 'profile':
       return <Profile tab={route.tab} />;
     case 'admin':
-    case 'developer':
       return null; // Pleine page, rendue à part.
   }
 }
@@ -188,10 +169,6 @@ function Shell() {
     <div className="flex h-full flex-col overflow-hidden bg-bg pt-[env(safe-area-inset-top)] text-text">
       {route.view === 'admin' ? (
         <Admin tab={route.tab} />
-      ) : route.view === 'developer' ? (
-        <Suspense fallback={<Loading />}>
-          <Developer tab={route.tab} id={route.id} />
-        </Suspense>
       ) : (
         <>
           <TopBar query={query} onQueryChange={changeQuery} onOpenQuery={openQuery} />

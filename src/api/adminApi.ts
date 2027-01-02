@@ -54,6 +54,17 @@ export interface VerificationRequest {
   created_at?: string | null;
 }
 
+/** Demande d'accès à l'espace développeur. */
+export interface DeveloperRequest {
+  user_id: string;
+  name: string | null;
+  email: string;
+  app_name: string | null;
+  purpose: string | null;
+  requested_at: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
 export interface AdminLog {
   id: string;
   admin_user_id?: string | null;
@@ -200,6 +211,14 @@ export const adminApi = {
       method: 'PATCH',
       body: JSON.stringify({ requestId, status, adminNote }),
     });
+  },
+
+  developers(): Promise<DeveloperRequest[]> {
+    return request<{ requests: DeveloperRequest[] }>('/api/admin/developers').then((r) => r.requests);
+  },
+
+  reviewDeveloper(userId: string, status: 'approved' | 'rejected') {
+    return request<{ email_sent: boolean | null }>('/api/admin/developers', { method: 'PATCH', body: JSON.stringify({ userId, status }) });
   },
 
   async logs(params: { page?: number; action?: string }) {

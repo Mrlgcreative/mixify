@@ -13,6 +13,8 @@ export interface AuthUser {
   avatar_url?: string | null;
   bio?: string | null;
   created_at?: string | null;
+  /** Demande d'accès à l'espace développeur, en JSON (utils/developerAccess). */
+  developer_access?: string | null;
 }
 
 /** Champs de profil collectés à l'inscription artiste (facultatifs). */

@@ -1,3 +1,4 @@
+import type { AuthUser } from '../types/auth';
 import { request } from './musicApi';
 
 /** Client des routes `/api/developer/*` et de l'accord OAuth. */
@@ -62,6 +63,9 @@ export interface ConsentRequest {
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 export const developerApi = {
+  requestAccess: async (project: { app_name: string; purpose: string }) =>
+    (await request<{ user: AuthUser }>('/api/developer/access', json('POST', project))).user,
+
   apps: async () => (await request<{ apps: DeveloperApp[] }>('/api/developer/apps')).apps,
 
   createApp: (input: AppInput) =>

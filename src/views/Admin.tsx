@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   BadgeCheck,
+  Code2,
   CreditCard,
   LayoutDashboard,
   MicVocal,
@@ -18,6 +19,7 @@ import { t } from '../i18n';
 import { useAuthStore } from '../store/authStore';
 import { usePlayer } from '../store/playerStore';
 import { useRouter } from '../store/routerStore';
+import { Developers } from './admin/Developers';
 import { ArtistsList, TracksList, UsersList } from './admin/Lists';
 import { Overview } from './admin/Overview';
 import { useResource } from './admin/shared';
@@ -28,6 +30,7 @@ const TABS = [
   { value: 'overview', label: "Vue d'ensemble", icon: LayoutDashboard },
   { value: 'verifications', label: 'Vérifications', icon: BadgeCheck },
   { value: 'users', label: 'Utilisateurs', icon: Users },
+  { value: 'developers', label: 'Développeurs', icon: Code2 },
   { value: 'artists', label: 'Artistes', icon: MicVocal },
   { value: 'tracks', label: 'Morceaux', icon: Music2 },
   { value: 'subscriptions', label: 'Abonnements', icon: CreditCard },
@@ -59,7 +62,12 @@ export function Admin({ tab }: { tab?: string }) {
 function Dashboard({ active }: { active: Tab }) {
   const hasTrack = usePlayer((s) => Boolean(s.currentTrack));
   const requests = useResource(() => adminApi.verificationRequests('pending'), []);
+  const developers = useResource(() => adminApi.developers(), []);
   const pending = requests.data?.length ?? 0;
+  const waiting: Partial<Record<Tab, number>> = {
+    verifications: pending,
+    developers: developers.data?.filter((request) => request.status === 'pending').length ?? 0,
+  };
   const open = (value: Tab) => useRouter.getState().replace({ view: 'admin', tab: value });
 
   return (
@@ -82,9 +90,9 @@ function Dashboard({ active }: { active: Tab }) {
             >
               <Icon size={20} className={value === active ? 'text-accent-text' : ''} />
               <span className="flex-1">{t(label)}</span>
-              {value === 'verifications' && pending > 0 && (
+              {Boolean(waiting[value]) && (
                 <span className="rounded-full bg-primary px-2.5 py-0.5 text-[13px] text-primary-contrast">
-                  {pending}
+                  {waiting[value]}
                 </span>
               )}
             </button>
@@ -120,6 +128,7 @@ function Dashboard({ active }: { active: Tab }) {
           )}
           {active === 'verifications' && <Verifications onReviewed={requests.refresh} />}
           {active === 'users' && <UsersList />}
+          {active === 'developers' && <Developers requests={developers} />}
           {active === 'artists' && <ArtistsList />}
           {active === 'tracks' && <TracksList />}
           {active === 'subscriptions' && <Subscriptions onConfig={() => open('config')} />}

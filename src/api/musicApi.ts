@@ -2,6 +2,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 
 import { referralCodeFromUrl } from '../components/Auth/authValidation';
+import { DEV_SPACE, SESSION_PREFIX } from '../space';
 import type { AuthUser, Role } from '../types/auth';
 import { codeChallenge, parseMobileAuthUrl, randomVerifier } from '../utils/pkce';
 import { t } from '../i18n';
@@ -41,7 +42,7 @@ export const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:
   '',
 );
 
-const TOKEN_KEY = 'mixify.token';
+const TOKEN_KEY = `${SESSION_PREFIX}.token`;
 
 export function getToken(): string | null {
   try {
@@ -73,6 +74,7 @@ function randomNonce(): string {
 /** URL de départ de la connexion Google (retour sur le front avec #token=…&nonce=…). */
 export function googleLoginUrl(role?: Role): string {
   const query = new URLSearchParams();
+  if (DEV_SPACE) query.set('space', 'dev');
   if (role === 'artiste') query.set('role', 'artiste');
   // Parrainage : le code voyage dans le state OAuth, jamais dans le jeton.
   const ref = referralCodeFromUrl();
@@ -1313,6 +1315,8 @@ export function registerRequest(input: {
     country?: string;
     websiteUrl?: string;
   };
+  /** Inscription depuis l'espace développeur : la demande d'accès. */
+  developer?: { app_name: string; purpose: string };
 }): Promise<AuthResponse> {
   return request<AuthResponse>('/api/auth/register', {
     method: 'POST',
@@ -1323,6 +1327,7 @@ export function registerRequest(input: {
       role: input.role,
       birth_date: input.birthDate,
       referral_code: input.referralCode,
+      developer: input.developer,
       artist: input.artist
         ? {
             genres: input.artist.genres,

@@ -31,7 +31,7 @@ export function Transport({ size = 38, wide = false }: { size?: number; wide?: b
         aria-pressed={shuffle}
         aria-label={t('Mode aléatoire')}
         title={t('Mode aléatoire')}
-        className={`${button} ${shuffle ? 'text-accent-text' : 'opacity-60 hover:opacity-100'}`}
+        className={`${button} ${shuffle ? 'toggle-on' : 'opacity-60 hover:opacity-100'}`}
       >
         <Shuffle size={small} />
       </button>
@@ -60,7 +60,7 @@ export function Transport({ size = 38, wide = false }: { size?: number; wide?: b
         aria-pressed={repeat !== 'off'}
         aria-label={t(REPEAT_LABELS[repeat])}
         title={t(REPEAT_LABELS[repeat])}
-        className={`${button} ${repeat === 'off' ? 'opacity-60 hover:opacity-100' : 'text-accent-text'}`}
+        className={`${button} ${repeat === 'off' ? 'opacity-60 hover:opacity-100' : 'toggle-on'}`}
       >
         <RepeatIcon size={small} />
       </button>

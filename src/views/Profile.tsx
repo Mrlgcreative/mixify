@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ChevronRight, Code2, Heart, History, Image, Library, ListMusic, LogOut, MicVocal, Play, ShieldCheck } from 'lucide-react';
+import { ChevronRight, Heart, History, Image, Library, ListMusic, LogOut, MicVocal, Play, ShieldCheck } from 'lucide-react';
 
 import { api } from '../api/musicApi';
 import { FollowButton } from '../components/Follow/FollowButton';
@@ -33,7 +33,7 @@ import type { AuthUser } from '../types/auth';
 import type { HistoryEntry, Library as LibraryData } from '../types/music';
 import { countTracks, formatDate, formatListening, formatNumber } from '../utils/format';
 import { computeProfileStats } from '../utils/profileStats';
-import { canPublish, isAdmin, isDeveloper } from '../utils/roles';
+import { canPublish, isAdmin } from '../utils/roles';
 import { coverOf } from '../utils/track';
 import { PairingView } from './Pairing';
 
@@ -91,11 +91,6 @@ export function Profile({ tab }: { tab?: string }) {
                 ` · ${following > 1 ? t('{n} abonnements', { n: following }) : t('{n} abonnement', { n: following })}`}
             </p>
           </div>
-          {isDeveloper(user) && (
-            <Button kind="soft" icon={Code2} onClick={() => go('developer')}>
-              {t('Espace développeur')}
-            </Button>
-          )}
           {isAdmin(user) && (
             <Button kind="light" icon={ShieldCheck} onClick={() => go('admin')}>
               {t('Administration')}

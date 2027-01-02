@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import { Cover } from '../../../components/common/Cover';
 import { Button, PlayButton, TextField } from '../../../components/ui/ui';
 import { t } from '../../../i18n';
-import { usePlayer } from '../../../store/playerStore';
 import { Code } from './kit';
 
 interface ApiTrack {
@@ -23,12 +22,6 @@ export function TryIt({ base, clientId }: { base: string; clientId: string | nul
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
 
-  // La musique de Mixify et un extrait ne jouent pas ensemble.
-  const mixifyPlays = usePlayer((state) => state.isPlaying);
-  useEffect(() => {
-    if (mixifyPlays) audio.current?.pause();
-  }, [mixifyPlays]);
-
   const toggle = (track: ApiTrack) => {
     const sound = audio.current;
     if (!sound || !track.preview_url) return;
@@ -36,8 +29,6 @@ export function TryIt({ base, clientId }: { base: string; clientId: string | nul
       sound.pause();
       return;
     }
-    const player = usePlayer.getState();
-    if (player.isPlaying) player.pause();
     sound.src = track.preview_url;
     setPlaying(track.id);
     sound.play().catch((error: unknown) => {

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { ApiError, getToken, loginRequest, meRequest, registerRequest, setToken, takeAuthCallback } from '../api/musicApi';
 import type { ArtistSignupDetails, AuthUser, Role } from '../types/auth';
 import { t } from '../i18n';
+import { SESSION_PREFIX } from '../space';
 
 interface AuthStore {
   user: AuthUser | null;
@@ -23,6 +24,7 @@ interface AuthStore {
     referralCode?: string;
     artist?: ArtistSignupDetails;
     verification?: Record<string, unknown>;
+    developer?: { app_name: string; purpose: string };
   }) => Promise<void>;
   logout: () => void;
   /** Installe une session déjà validée (connexion par QR approuvée sur mobile). */
@@ -35,7 +37,7 @@ interface AuthStore {
 /** Une seule reprise de session, même si l'effet est rejoué (StrictMode). */
 let initPromise: Promise<void> | null = null;
 
-const USER_KEY = 'mixify.user';
+const USER_KEY = `${SESSION_PREFIX}.user`;
 
 /** Dernier profil connu : permet de rouvrir l'app hors ligne sans repasser par la connexion. */
 function readCachedUser(): AuthUser | null {

@@ -1,12 +1,31 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
 import './index.css';
+import { ErrorState } from './components/common/ErrorState';
 import { ConfirmProvider } from './components/common/ConfirmDialog';
 import { ToastProvider } from './components/common/Toast';
 import { applyActiveTheme, applySimpleMode, getSimpleMode } from './theme/theme';
-import { applyLocale } from './i18n';
+import { applyLocale, t } from './i18n';
+import { DEV_SPACE, formerDeveloperPath } from './space';
+import { Loading } from './views/admin/shared';
+
+// Chargé à la demande : la documentation ne pèse pas sur la musique.
+const Developer = lazy(() =>
+  import('./views/Developer').then(
+    (module) => ({ default: module.Developer }),
+    // Hors connexion, ou site republié depuis l'ouverture de la page.
+    () => ({
+      default: () => (
+        <ErrorState
+          error={t('Cette page n’a pas pu s’ouvrir. Vérifie ta connexion puis recharge.')}
+          onRetry={() => window.location.reload()}
+        />
+      ),
+    }),
+  ),
+);
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Élément #root introuvable');
@@ -28,11 +47,20 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js');
 }
 
+const former = formerDeveloperPath(window.location.search);
+if (former) window.location.replace(former);
+
 createRoot(container).render(
   <StrictMode>
     <ConfirmProvider>
       <ToastProvider>
-        <App />
+        {DEV_SPACE ? (
+          <Suspense fallback={<Loading />}>
+            <Developer />
+          </Suspense>
+        ) : (
+          <App />
+        )}
       </ToastProvider>
     </ConfirmProvider>
   </StrictMode>,

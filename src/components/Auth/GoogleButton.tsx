@@ -5,10 +5,12 @@ import { googleLoginUrl, startGoogleLogin } from '../../api/musicApi';
 import { t } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 
-const buttonClass =
-  'flex h-[54px] w-full items-center justify-center gap-3 rounded-full bg-text px-5 text-base font-bold text-bg transition hover:opacity-90 disabled:opacity-60';
+const BUTTON =
+  'flex h-[54px] w-full items-center justify-center gap-3 rounded-full px-5 text-base font-bold transition disabled:opacity-60';
 
-export function GoogleButton() {
+/** `soft` : discret, quand un autre bouton est le principal. */
+export function GoogleButton({ soft = false }: { soft?: boolean }) {
+  const buttonClass = `${BUTTON} ${soft ? 'bg-elevated text-text hover:bg-line' : 'bg-text text-bg hover:opacity-90'}`;
   const [opening, setOpening] = useState(false);
 
   if (!Capacitor.isNativePlatform()) {

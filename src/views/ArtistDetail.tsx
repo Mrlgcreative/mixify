@@ -61,7 +61,7 @@ export function ArtistDetail({ artistId }: { artistId: string }) {
 
   return (
     <div className="pb-10">
-      <header className="on-dark relative flex h-[330px] flex-col justify-end overflow-hidden">
+      <header className="on-dark relative flex h-[330px] flex-col justify-end overflow-hidden bg-elevated">
         {photo ? (
           <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_25%]" />
         ) : (

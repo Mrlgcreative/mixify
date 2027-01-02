@@ -112,44 +112,45 @@ const darkColors: ThemeColors = {
   tabsBorder: '#1E1E22',
 };
 
+/** Mode clair : blanc pur, gris neutres, encre. L’accent ne sert qu’aux aplats (boutons), jamais au texte. */
 const lightColors: ThemeColors = {
   primary: '#F3C24B',
   primaryContrast: '#0A0A0B',
-  bg: '#F5F1E8',
-  panel: '#FFFDF8',
-  card: '#FFFDF8',
-  elevated: '#EFE9DD',
-  line: '#E3DCCE',
-  subtle: '#4B473F',
-  text: '#121110',
-  muted: '#6B665D',
+  bg: '#FFFFFF',
+  panel: '#FFFFFF',
+  card: '#FFFFFF',
+  elevated: '#F2F2F3',
+  line: '#E4E4E7',
+  subtle: '#3F3F46',
+  text: '#0A0A0B',
+  muted: '#63636B',
   danger: '#C22F27',
   success: '#1F7A45',
-  accentText: '#9A5E00',
-  logoBg: '#121113',
+  accentText: '#0A0A0B',
+  logoBg: '#0A0A0B',
   logoFg: '#F3C24B',
-  avatarFg: '#121113',
-  avatarRing: '#FFFDF8',
-  chipBg: '#FFFDF8',
-  chipBorder: '#E3DCCE',
-  chipFg: '#4B473F',
-  chipActiveBg: '#121113',
-  chipActiveFg: '#F5F1E8',
-  chipActiveBorder: '#121113',
-  heroFg: '#F5F1E8',
+  avatarFg: '#0A0A0B',
+  avatarRing: '#FFFFFF',
+  chipBg: '#FFFFFF',
+  chipBorder: '#E4E4E7',
+  chipFg: '#3F3F46',
+  chipActiveBg: '#0A0A0B',
+  chipActiveFg: '#FFFFFF',
+  chipActiveBorder: '#0A0A0B',
+  heroFg: '#FFFFFF',
   playBg: '#F3C24B',
-  playFg: '#171204',
-  tileBg: '#FFFDF8',
-  tileBorder: '#EAE3D6',
-  track: '#E8E1D3',
-  bar: '#B37412',
-  tabFg: '#6B655A',
-  miniBtnFg: '#F5F1E8',
+  playFg: '#0A0A0B',
+  tileBg: '#FFFFFF',
+  tileBorder: '#E4E4E7',
+  track: '#E4E4E7',
+  bar: '#0A0A0B',
+  tabFg: '#63636B',
+  miniBtnFg: '#FFFFFF',
   rings: '#F3C24B',
   miniBg: '#FFFFFF',
-  miniBorder: '#EAE3D6',
-  tabsBg: '#FFFDF8',
-  tabsBorder: '#EAE3D6',
+  miniBorder: '#E4E4E7',
+  tabsBg: '#FFFFFF',
+  tabsBorder: '#E4E4E7',
 };
 
 const darkVars: Record<string, string> = {
@@ -173,20 +174,20 @@ const darkVars: Record<string, string> = {
 };
 
 const lightVars: Record<string, string> = {
-  logoShadow: '0 6px 14px -8px rgba(20,18,14,.4)',
-  avatarBg: 'linear-gradient(145deg, #EFE8DA, #E7DFD0)',
+  logoShadow: '0 6px 14px -8px rgba(10,10,11,.4)',
+  avatarBg: 'linear-gradient(145deg, #F2F2F3, #E4E4E7)',
   heroBg: 'linear-gradient(135deg, #1B1B1E 0%, #101012 100%)',
   heroRadius: '26px',
-  heroShadow: '0 20px 36px -20px rgba(20,18,14,.5)',
+  heroShadow: '0 20px 36px -20px rgba(10,10,11,.5)',
   ringsOp: '0.96',
   tagOp: '0.8',
   playShadow: '0 8px 18px -8px rgb(var(--primary) / 0.35)',
-  tileShadow: '0 6px 14px -10px rgba(40,32,16,.2)',
+  tileShadow: '0 6px 14px -10px rgba(10,10,11,.2)',
   artShadow: '0 4px 8px -4px rgba(0,0,0,.22)',
-  coverShadow: '0 12px 22px -14px rgba(40,32,16,.4)',
-  miniShadow: '0 12px 26px -16px rgba(40,32,16,.3)',
+  coverShadow: '0 12px 22px -14px rgba(10,10,11,.4)',
+  miniShadow: '0 12px 26px -16px rgba(10,10,11,.3)',
   miniBtnBg: '#121113',
-  tabsShadow: '0 12px 26px -18px rgba(40,32,16,.28)',
+  tabsShadow: '0 12px 26px -18px rgba(10,10,11,.28)',
   tabsRadius: '22px',
   tabActiveBg: 'rgb(var(--accent-text) / 0.12)',
 };
@@ -196,21 +197,18 @@ const FONT_SANS = "'Mixify Nocturne', system-ui, -apple-system, 'Segoe UI', Robo
 /** Assemble un thème complet pour un mode et une couleur d'accent. */
 function buildTheme(mode: ResolvedTheme, accent: string): Theme {
   const light = mode === 'light';
-  const accentText = light ? mix(accent, '#1F1200', 0.55) : accent;
   const colors: ThemeColors = light
     ? {
         ...lightColors,
         primary: accent,
-        accentText,
         logoFg: accent,
         playBg: accent,
-        bar: accentText,
         rings: accent,
       }
     : {
         ...darkColors,
         primary: accent,
-        accentText,
+        accentText: accent,
         logoBg: accent,
         chipActiveBg: accent,
         chipActiveBorder: accent,
@@ -320,15 +318,6 @@ function hexToChannels(hex: string): number[] {
           .join('')
       : clean;
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-}
-
-/** Mélange deux couleurs (0 = `hex`, 1 = `target`). */
-function mix(hex: string, target: string, amount: number): string {
-  const from = hexToChannels(hex);
-  const to = hexToChannels(target);
-  if (from.concat(to).some(Number.isNaN)) return hex;
-  const channels = from.map((value, i) => Math.round(value + (to[i] - value) * amount));
-  return `#${channels.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** #RRGGBB -> "r g b" (format attendu par les variables CSS rgb(var(--x) / a)). */

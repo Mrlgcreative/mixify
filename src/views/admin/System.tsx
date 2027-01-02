@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import {
   BadgeCheck,
+  Code2,
   CreditCard,
   Info,
   ScrollText,
@@ -305,6 +306,8 @@ const EVENTS: Record<string, { text: string; icon: LucideIcon; tone?: string }> 
   unverify_artist: { text: 'Badge retiré à {name}', icon: BadgeCheck, tone: 'text-danger' },
   approve_verification: { text: 'Demande de badge acceptée', icon: BadgeCheck, tone: 'text-accent-text' },
   reject_verification: { text: 'Demande de badge refusée', icon: BadgeCheck, tone: 'text-danger' },
+  approve_developer: { text: 'Accès développeur accordé', icon: Code2, tone: 'text-accent-text' },
+  reject_developer: { text: 'Accès développeur refusé ou retiré', icon: Code2, tone: 'text-danger' },
   delete_artist: { text: 'Profil artiste supprimé', icon: Trash2, tone: 'text-danger' },
   delete_track: { text: 'Morceau supprimé', icon: Trash2, tone: 'text-danger' },
   delete_user: { text: 'Compte supprimé', icon: Trash2, tone: 'text-danger' },

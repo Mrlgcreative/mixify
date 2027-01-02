@@ -115,7 +115,7 @@ function Login({
 }
 
 /** Adresse jamais confirmée : on propose de renvoyer le lien. */
-function ResendLink({ email }: { email: string }) {
+export function ResendLink({ email }: { email: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle');
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-card bg-elevated p-4">

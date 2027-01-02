@@ -37,18 +37,11 @@ const PRIVATE: ViewName[] = [
   'artist',
   'profile',
   'admin',
-  'developer',
 ];
 export const isPrivate = (view: ViewName) => PRIVATE.includes(view);
 
 function pathOf(route: Route): string {
   if (route.view === 'playlist' && route.id) return `/playlist/${encodeURIComponent(route.id)}`;
-  // Adresse gardée : on recharge ou on partage une page de la documentation.
-  if (route.view === 'developer') {
-    const query = new URLSearchParams({ developpeur: route.tab ?? 'apps' });
-    if (route.id) query.set('app', route.id);
-    return `/?${query}`;
-  }
   return '/';
 }
 
@@ -58,9 +51,6 @@ function initialRoute(): Route {
   // Lien « Écoute en entier » ou « Suivre » de la page publique d'un artiste.
   const artist = new URLSearchParams(window.location.search).get('artiste');
   if (artist) return { view: 'artist-page', id: artist };
-  const query = new URLSearchParams(window.location.search);
-  const space = query.get('developpeur');
-  if (space !== null) return { view: 'developer', tab: space, id: query.get('app') ?? undefined };
   const id = window.location.pathname.match(/^\/playlist\/([^/]+)\/?$/)?.[1];
   if (!id) return { view: 'home' };
   try {

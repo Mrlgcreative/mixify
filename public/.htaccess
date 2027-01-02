@@ -5,6 +5,8 @@
   RewriteRule ^track/([^/]+)/?$ track.php?id=$1 [QSA,L]
   # `/privacy` est une route du SPA : Apache sert index.html, le routage est côté client.
   RewriteRule ^privacy/?$ index.html [L]
+  # `/developpeur` : espace à part, même fichier, aiguillé par src/main.tsx.
+  RewriteRule ^developpeur(/.*)?$ index.html [L]
   # `/<nom>` : page publique d'un artiste, sauf si un vrai fichier ou dossier porte ce nom.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
