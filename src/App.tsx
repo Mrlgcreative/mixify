@@ -257,7 +257,7 @@ export default function App() {
   }, [initAuth]);
 
   // Favoris et abonnements du compte, puis le geste qui a mené à l'inscription.
-  const confirmed = Boolean(user) && user?.email_verified !== false;
+  const confirmed = user?.email_verified === true;
   const accountId = confirmed ? user?.id : undefined;
   useEffect(() => {
     if (!accountId) {
@@ -327,7 +327,7 @@ export default function App() {
   }
 
   // Adresse non vérifiée : aucun accès à l'app avant confirmation du lien email.
-  if (user.email_verified === false) return <VerificationGate />;
+  if (user.email_verified !== true) return <VerificationGate />;
 
   // La clé remonte les vues au changement de compte : ses données sont rechargées.
   return <Shell key={user.id} />;
